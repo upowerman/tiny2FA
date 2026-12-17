@@ -1,59 +1,63 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
   <defs>
-    <linearGradient id="shieldBg" x1="18" y1="10" x2="112" y2="118" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0EA5E9" />
-      <stop offset="48%" stop-color="#0284C7" />
-      <stop offset="100%" stop-color="#0F3D6E" />
+    <!-- Deep midnight-navy to indigo squircle gradient -->
+    <linearGradient id="bgGrad" x1="64" y1="6" x2="64" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1C2E56" />
+      <stop offset="52%" stop-color="#101D3A" />
+      <stop offset="100%" stop-color="#080F20" />
     </linearGradient>
-    <linearGradient id="shieldBorder" x1="20" y1="12" x2="108" y2="116" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.9" />
-      <stop offset="55%" stop-color="#38BDF8" stop-opacity="0.35" />
-      <stop offset="100%" stop-color="#0C4A6E" stop-opacity="0.6" />
+
+    <!-- Subtle top-edge studio bevel highlight -->
+    <linearGradient id="rimGrad" x1="64" y1="6" x2="64" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6C85B8" stop-opacity="0.72" />
+      <stop offset="35%" stop-color="#3B5282" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#0C1730" stop-opacity="0.55" />
     </linearGradient>
-    <linearGradient id="innerGlow" x1="64" y1="14" x2="64" y2="70" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24" />
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
-    </linearGradient>
-    <linearGradient id="dotAccent" x1="40" y1="74" x2="88" y2="86" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0369A1" />
-      <stop offset="100%" stop-color="#0E7490" />
+
+    <!-- Soft ambient cyan glow behind center -->
+    <radialGradient id="centerGlow" cx="64" cy="58" r="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Soft glow halo around the cyan accent dot -->
+    <radialGradient id="dotHalo" cx="80" cy="31" r="13" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.55" />
+      <stop offset="55%" stop-color="#00D8FF" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#00D8FF" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Luminous cyan to electric-blue TOTP countdown arc -->
+    <linearGradient id="arcGrad" x1="28" y1="28" x2="98" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00E5FF" />
+      <stop offset="45%" stop-color="#00B8FF" />
+      <stop offset="100%" stop-color="#1D8BFF" />
     </linearGradient>
   </defs>
 
-  <!-- Main geometric shield -->
-  <path
-    d="M64 10 C65.8 10 67.6 10.3 69.3 11 L104.5 24.4 C109.1 26.1 112 30.5 112 35.4 V62.5 C112 88.8 94.3 108.4 67.6 117.7 C65.3 118.5 62.7 118.5 60.4 117.7 C33.7 108.4 16 88.8 16 62.5 V35.4 C16 30.5 18.9 26.1 23.5 24.4 L58.7 11 C60.4 10.3 62.2 10 64 10 Z"
-    fill="url(#shieldBg)"
-    stroke="url(#shieldBorder)"
-    stroke-width="3"
-  />
+  <!-- Apple/Edge-grade squircle container (transparent corners) -->
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bgGrad)" />
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#centerGlow)" />
+  <rect x="7" y="7" width="114" height="114" rx="27" stroke="url(#rimGrad)" stroke-width="2" />
 
-  <!-- Top subtle sheen -->
-  <path
-    d="M64 14.5 L102 28.9 C105.2 30.1 107.2 33.1 107.2 36.5 V52 C92 59 78 62 64 62 C50 62 36 59 20.8 52 V36.5 C20.8 33.1 22.8 30.1 26 28.9 L64 14.5 Z"
-    fill="url(#innerGlow)"
-  />
+  <!-- Glowing cyan dot halo -->
+  <circle cx="80" cy="31" r="13" fill="url(#dotHalo)" />
 
-  <!-- Padlock shackle -->
+  <!-- 270-degree luminous TOTP countdown arc (12 o'clock counter-clockwise to 3 o'clock) -->
   <path
-    d="M46 57 V45 C46 35.1 54.1 27 64 27 C73.9 27 82 35.1 82 45 V57"
-    stroke="#FFFFFF"
-    stroke-width="9.5"
+    d="M 64 29 A 35 35 0 1 0 99 64"
+    stroke="url(#arcGrad)"
+    stroke-width="7.8"
     stroke-linecap="round"
   />
 
-  <!-- Padlock body -->
-  <rect
-    x="35"
-    y="54"
-    width="58"
-    height="44"
-    rx="11"
+  <!-- Crisp glowing cyan indicator dot at ~1 o'clock -->
+  <circle cx="80" cy="31" r="4.6" fill="#0AE6FF" />
+
+  <!-- Ultra-clean pure-white geometric keyhole -->
+  <circle cx="64" cy="57.5" r="10.2" fill="#FFFFFF" />
+  <path
+    d="M59.4 64.5 H68.6 L70.4 80.4 C70.6 82.4 69.1 84 67.1 84 H60.9 C58.9 84 57.4 82.4 57.6 80.4 L59.4 64.5 Z"
     fill="#FFFFFF"
   />
-
-  <!-- 2FA dynamic 3-dot OTP code motif inside padlock -->
-  <circle cx="49" cy="76" r="5.5" fill="url(#dotAccent)" />
-  <circle cx="64" cy="76" r="5.5" fill="url(#dotAccent)" />
-  <circle cx="79" cy="76" r="5.5" fill="#06B6D4" />
 </svg>
