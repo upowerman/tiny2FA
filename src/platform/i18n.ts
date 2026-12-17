@@ -9,12 +9,3 @@ export function t(key: string, fallback?: string): string {
   }
   return fallback ?? key;
 }
-
-export function isZhLocale(): boolean {
-  try {
-    const lang = chrome.i18n?.getUILanguage?.() || navigator.language || "";
-    return lang.toLowerCase().startsWith("zh");
-  } catch {
-    return false;
-  }
-}

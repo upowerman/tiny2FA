@@ -71,7 +71,6 @@ export interface UserSettings {
   autolock: number;
   storageLocation: StorageLocation;
   offset: number;
-  lastBackupReminderDay?: number;
 }
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
@@ -85,7 +84,6 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
 };
 
 export interface ManagedPolicy {
-  disableInstallHelp?: boolean;
   disableExport?: boolean;
   storageArea?: StorageLocation;
   feedbackURL?: string;

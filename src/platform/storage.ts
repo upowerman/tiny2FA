@@ -22,7 +22,6 @@ import {
 const LOCAL_SETTING_KEYS: ReadonlyArray<keyof UserSettings> = [
   "storageLocation",
   "offset",
-  "lastBackupReminderDay",
 ];
 
 const SESSION_KEY_STORAGE = "tiny2faSessionKey";
