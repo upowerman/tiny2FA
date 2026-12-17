@@ -1,6 +1,6 @@
 {
   "name": "tiny2fa",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "type": "module",
   "description": "Tiny2FA is a lightweight, offline-first 2FA browser extension built with WXT, React 19, and native Web Crypto API.",
