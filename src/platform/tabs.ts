@@ -34,8 +34,8 @@ export async function injectCaptureScript(tabId: number): Promise<void> {
 
 export async function startTabQrCapture(options: {
   onAlert: (message: string) => void;
-  onConfirmLocalFile: () => Promise<boolean>;
   unsupportedMessage: string;
+  localFileMessage: string;
   captureFailedMessage: string;
 }): Promise<void> {
   const tab = await getCurrentTab();
@@ -48,11 +48,7 @@ export async function startTabQrCapture(options: {
     await injectCaptureScript(tab.id);
   } catch {
     if (tab.url.startsWith("file://")) {
-      if (await options.onConfirmLocalFile()) {
-        chrome.tabs.create({
-          url: chrome.runtime.getURL("/import.html?tab=qr"),
-        });
-      }
+      options.onAlert(options.localFileMessage);
       return;
     }
     options.onAlert(options.unsupportedMessage);

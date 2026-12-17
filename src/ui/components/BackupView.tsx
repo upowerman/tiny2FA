@@ -41,12 +41,12 @@ export function BackupView() {
         "tiny2fa-backup.txt",
       );
     }
-    showToast(t("updateSuccess", "Exported"));
+    showToast(t("updateSuccess", "Exported"), "success");
   };
 
   const handleExportPlainJson = () => {
     triggerDownload(serializePlainJsonBackup(accounts), "tiny2fa-backup.json");
-    showToast(t("updateSuccess", "Exported"));
+    showToast(t("updateSuccess", "Exported"), "success");
   };
 
   const handleExportEncrypted = async () => {
@@ -61,7 +61,7 @@ export function BackupView() {
         sessionKey,
       );
       triggerDownload(content, "tiny2fa-encrypted-v4.json");
-      showToast(t("updateSuccess", "Exported"));
+      showToast(t("updateSuccess", "Exported"), "success");
     } finally {
       setExporting(false);
     }

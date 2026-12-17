@@ -3,7 +3,7 @@ import { useState } from "react";
 import { inferOtpTypeFromSecret, isValidSecret } from "../../core/otp";
 import type { OtpAlgorithm, OtpType } from "../../core/types";
 import { t } from "../../platform/i18n";
-import { startTabQrCapture } from "../../platform/tabs";
+import { openImportTab, triggerTabQrCapture } from "../lib/qrCapture";
 import { useVaultStore } from "../store/useVaultStore";
 
 export function AddAccountView() {
@@ -21,21 +21,7 @@ export function AddAccountView() {
   const [error, setError] = useState<string | null>(null);
 
   const handleScanQr = async () => {
-    await startTabQrCapture({
-      onAlert: (msg) => showToast(msg),
-      onConfirmLocalFile: async () =>
-        window.confirm(
-          t(
-            "capture_local_file_failed",
-            "Cannot capture local file tab. Open QR image import page?",
-          ),
-        ),
-      unsupportedMessage: t(
-        "capture_unsupported_page",
-        "Cannot capture QR code on this page.",
-      ),
-      captureFailedMessage: t("capture_failed", "QR capture failed."),
-    });
+    await triggerTabQrCapture(showToast);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -66,13 +52,7 @@ export function AddAccountView() {
       pinned: false,
       index: 0,
     });
-    showToast(t("updateSuccess", "Added"));
-  };
-
-  const openImportTab = (tab: "qr" | "text" | "file") => {
-    chrome.tabs.create({
-      url: chrome.runtime.getURL(`/import.html?tab=${tab}`),
-    });
+    showToast(t("updateSuccess", "Added"), "success");
   };
 
   return (

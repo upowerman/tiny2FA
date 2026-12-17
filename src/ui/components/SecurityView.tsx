@@ -39,7 +39,7 @@ export function SecurityView() {
         );
         return;
       }
-      showToast(t("updateSuccess", "Password updated"));
+      showToast(t("updateSuccess", "Password updated"), "success");
     } finally {
       setBusy(false);
     }
@@ -54,7 +54,7 @@ export function SecurityView() {
         setError(t("phrase_wrong", "Wrong current password."));
         return;
       }
-      showToast(t("updateSuccess", "Password removed"));
+      showToast(t("updateSuccess", "Password removed"), "success");
     } finally {
       setBusy(false);
     }

@@ -11,14 +11,15 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { t } from "../../platform/i18n";
-import { startTabQrCapture } from "../../platform/tabs";
 import { AccountCard } from "../../ui/components/AccountCard";
 import { AddAccountView } from "../../ui/components/AddAccountView";
 import { BackupView } from "../../ui/components/BackupView";
 import { QrModal } from "../../ui/components/QrModal";
 import { SecurityView } from "../../ui/components/SecurityView";
 import { SettingsView } from "../../ui/components/SettingsView";
+import { Toast } from "../../ui/components/Toast";
 import { UnlockView } from "../../ui/components/UnlockView";
+import { triggerTabQrCapture } from "../../ui/lib/qrCapture";
 import { type PopupView, useVaultStore } from "../../ui/store/useVaultStore";
 
 function useThemeSync(theme: string) {
@@ -78,6 +79,7 @@ export function App() {
   const setEditMode = useVaultStore((s) => s.setEditMode);
   const closeQrModal = useVaultStore((s) => s.closeQrModal);
   const showToast = useVaultStore((s) => s.showToast);
+  const dismissToast = useVaultStore((s) => s.dismissToast);
 
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -157,21 +159,7 @@ export function App() {
       setView("security");
       return;
     }
-    await startTabQrCapture({
-      onAlert: (msg) => showToast(msg),
-      onConfirmLocalFile: async () =>
-        window.confirm(
-          t(
-            "capture_local_file_failed",
-            "Cannot capture local file tab. Open QR image import page?",
-          ),
-        ),
-      unsupportedMessage: t(
-        "capture_unsupported_page",
-        "Cannot capture QR code on this page.",
-      ),
-      captureFailedMessage: t("capture_failed", "QR capture failed."),
-    });
+    await triggerTabQrCapture(showToast);
   };
 
   const handleBack = () => {
@@ -378,11 +366,7 @@ export function App() {
       )}
 
       {/* Toast */}
-      {toast && (
-        <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900/95 px-4 py-1.5 text-xs font-medium text-white shadow-lg dark:bg-sky-600">
-          {toast}
-        </div>
-      )}
+      {toast && <Toast toast={toast} onDismiss={dismissToast} />}
     </div>
   );
 }

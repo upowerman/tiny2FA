@@ -228,4 +228,40 @@ describe("ui/store/useVaultStore (end-to-end state flows)", () => {
     expect(okClear.ok).toBe(true);
     expect(useVaultStore.getState().vaultKey).toBeNull();
   });
+
+  it("manages toast state, kind, action, auto-dismiss, and manual dismiss", () => {
+    vi.useFakeTimers();
+    window.setTimeout = globalThis.setTimeout.bind(globalThis);
+    window.clearTimeout = globalThis.clearTimeout.bind(globalThis);
+    try {
+      useVaultStore.getState().showToast("Copied", "success");
+      expect(useVaultStore.getState().toast).toEqual({
+        message: "Copied",
+        kind: "success",
+        action: undefined,
+      });
+
+      vi.advanceTimersByTime(2199);
+      expect(useVaultStore.getState().toast).not.toBeNull();
+      vi.advanceTimersByTime(1);
+      expect(useVaultStore.getState().toast).toBeNull();
+
+      const onClick = vi.fn();
+      useVaultStore.getState().showToast("Unsupported page", "warning", {
+        label: "Import QR",
+        icon: "import-qr",
+        onClick,
+      });
+      expect(useVaultStore.getState().toast?.kind).toBe("warning");
+      expect(useVaultStore.getState().toast?.action?.label).toBe("Import QR");
+
+      vi.advanceTimersByTime(2500);
+      expect(useVaultStore.getState().toast).not.toBeNull();
+
+      useVaultStore.getState().dismissToast();
+      expect(useVaultStore.getState().toast).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

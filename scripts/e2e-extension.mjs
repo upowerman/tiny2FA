@@ -247,7 +247,7 @@ async function run() {
 
     // 4. Click card to copy code & show toast
     await popup.click('button:has-text("GitHub")');
-    await popup.waitForSelector("div.fixed.bottom-4");
+    await popup.waitForSelector('[data-testid="toast"]');
     logPass("4. One-click copy & toast notification verified");
 
     // 5. Edit mode: pin, show QR modal, close modal, exit edit mode

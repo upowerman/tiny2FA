@@ -77,7 +77,7 @@ export function AccountCard({
     }
     const ok = await copyToClipboard(code);
     if (ok) {
-      showToast(t("copied", "Copied"));
+      showToast(t("copied", "Copied"), "success");
     }
   };
 

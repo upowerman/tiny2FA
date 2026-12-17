@@ -38,6 +38,22 @@ export type PopupView =
   | "security"
   | "backup";
 
+export type ToastKind = "success" | "warning" | "error" | "info";
+
+export type ToastActionIcon = "import-qr";
+
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+  icon?: ToastActionIcon;
+}
+
+export interface ToastState {
+  message: string;
+  kind: ToastKind;
+  action?: ToastAction;
+}
+
 interface VaultStoreState {
   initialized: boolean;
   locked: boolean;
@@ -56,7 +72,7 @@ interface VaultStoreState {
   view: PopupView;
   qrModalUri: string | null;
   qrModalLabel: string;
-  toast: string | null;
+  toast: ToastState | null;
   hotpCooldown: Record<string, boolean>;
 
   init: () => Promise<void>;
@@ -84,7 +100,8 @@ interface VaultStoreState {
   setEditMode: (editing: boolean) => void;
   openQrModal: (uri: string, label: string) => void;
   closeQrModal: () => void;
-  showToast: (message: string) => void;
+  showToast: (message: string, kind?: ToastKind, action?: ToastAction) => void;
+  dismissToast: () => void;
 }
 
 let toastTimer: number | undefined;
@@ -434,13 +451,27 @@ export const useVaultStore = create<VaultStoreState>((set, get) => ({
     })),
   openQrModal: (uri, label) => set({ qrModalUri: uri, qrModalLabel: label }),
   closeQrModal: () => set({ qrModalUri: null, qrModalLabel: "" }),
-  showToast: (message: string) => {
+  showToast: (
+    message: string,
+    kind: ToastKind = "info",
+    action?: ToastAction,
+  ) => {
     if (toastTimer !== undefined) {
       window.clearTimeout(toastTimer);
     }
-    set({ toast: message });
+    set({ toast: { message, kind, action } });
+    const duration =
+      kind === "warning" || kind === "error" || action ? 6000 : 2200;
     toastTimer = window.setTimeout(() => {
+      toastTimer = undefined;
       set({ toast: null });
-    }, 1800);
+    }, duration);
+  },
+  dismissToast: () => {
+    if (toastTimer !== undefined) {
+      window.clearTimeout(toastTimer);
+      toastTimer = undefined;
+    }
+    set({ toast: null });
   },
 }));

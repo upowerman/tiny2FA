@@ -28,9 +28,9 @@ export function SettingsView() {
     setMigrating(true);
     try {
       await switchStorageLocation(checked ? "sync" : "local");
-      showToast(t("updateSuccess", "Updated"));
+      showToast(t("updateSuccess", "Updated"), "success");
     } catch {
-      showToast(t("updateFailure", "Migration failed"));
+      showToast(t("updateFailure", "Migration failed"), "error");
     } finally {
       setMigrating(false);
     }
