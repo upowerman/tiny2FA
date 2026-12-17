@@ -87,21 +87,8 @@ export class UserSettings {
   }
 
   static async removeItem(key: keyof UserSettingsData) {
-    const localSettings = await UserSettings.getStorageData(
-      StorageLocation.Local
-    );
-    const storageLocation =
-      localSettings.storageLocation || StorageLocation.Sync;
-
-    const location = LocalUserSettingsDataKeys.includes(key)
-      ? StorageLocation.Local
-      : storageLocation;
-    const storageData: UserSettingsData =
-      (await chrome.storage[location].get("UserSettings"))?.UserSettings || {};
-    delete storageData[key];
-
-    UserSettings.items = storageData;
-
+    await UserSettings.updateItems();
+    delete UserSettings.items[key];
     await UserSettings.commitItems();
   }
 

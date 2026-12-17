@@ -66,14 +66,23 @@ export default Vue.extend({
   data: function () {
     const exportData = this.$store.state.accounts.exportData;
     const exportEncData = this.$store.state.accounts.exportEncData;
-    const key = this.$store.state.accounts.key;
+
+    const exportFile = getBackupFile(exportData);
+    const exportEncryptedFile = getBackupFile(exportEncData);
+    const exportOneLineOtpAuthFile = getOneLineOtpBackupFile(exportData);
 
     return {
       unsupportedAccounts: hasUnsupportedAccounts(exportData),
-      exportFile: getBackupFile(exportData),
-      exportEncryptedFile: getBackupFile(exportEncData, key),
-      exportOneLineOtpAuthFile: getOneLineOtpBackupFile(exportData),
+      exportFile,
+      exportEncryptedFile,
+      exportOneLineOtpAuthFile,
+      blobUrls: [exportFile, exportEncryptedFile, exportOneLineOtpAuthFile],
     };
+  },
+  beforeDestroy() {
+    for (const url of this.blobUrls) {
+      URL.revokeObjectURL(url);
+    }
   },
   computed: {
     defaultEncryption: function () {
@@ -102,8 +111,7 @@ export default Vue.extend({
     },
     downloadBackUpExportEncryptedFile() {
       const exportEncData = this.$store.state.accounts.exportEncData;
-      const key = this.$store.state.accounts.key;
-      const t = getBackupFile(exportEncData, key);
+      const t = getBackupFile(exportEncData);
       window.open(t);
     },
   },
@@ -121,12 +129,10 @@ function hasUnsupportedAccounts(exportData: { [h: string]: RawOTPStorage }) {
 
 function getBackupFile(
   entryData: { [hash: string]: RawOTPStorage },
-  key?: Object
+  key?: Record<string, unknown>
 ) {
-  if (key) {
-    Object.assign(entryData, { key: key });
-  }
-  let json = JSON.stringify(entryData, null, 2);
+  const payload = key ? { ...entryData, key } : entryData;
+  let json = JSON.stringify(payload, null, 2);
   // for windows notepad
   json = json.replace(/\n/g, "\r\n");
   return downloadFileUrlBuilder(json);
@@ -145,15 +151,13 @@ function getOneLineOtpBackupFile(entryData: { [hash: string]: RawOTPStorage }) {
     ) {
       continue;
     }
-    if (otpStorage.issuer) {
-      otpStorage.issuer = removeUnsafeData(otpStorage.issuer);
-    }
-    if (otpStorage.account) {
-      otpStorage.account = removeUnsafeData(otpStorage.account);
-    }
-    const label = otpStorage.issuer
-      ? otpStorage.issuer + ":" + (otpStorage.account || "")
-      : otpStorage.account || "";
+    const safeIssuer = otpStorage.issuer
+      ? removeUnsafeData(otpStorage.issuer)
+      : "";
+    const safeAccount = otpStorage.account
+      ? removeUnsafeData(otpStorage.account)
+      : "";
+    const label = safeIssuer ? safeIssuer + ":" + safeAccount : safeAccount;
     // Normalize numeric or string OTP types (EncOTPStorage round-trips can leave numbers)
     const normalizedType = OTPUtil.otpTypeName(otpStorage.type);
     let type = "";
@@ -172,7 +176,7 @@ function getOneLineOtpBackupFile(entryData: { [hash: string]: RawOTPStorage }) {
       label +
       "?secret=" +
       otpStorage.secret +
-      (otpStorage.issuer ? "&issuer=" + otpStorage.issuer : "") +
+      (safeIssuer ? "&issuer=" + safeIssuer : "") +
       (type === "hotp" ? "&counter=" + otpStorage.counter : "") +
       (type === "totp" && otpStorage.period
         ? "&period=" + otpStorage.period

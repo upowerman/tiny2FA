@@ -9,6 +9,7 @@ import {
 import { CodeState } from "./models/otp";
 
 import { getOTPAuthPerLineFromOPTAuthMigration } from "./models/migration";
+import { parseOtpAuthUri } from "./models/otpauth";
 import { isFirefox } from "./browser";
 import { UserSettings } from "./models/settings";
 
@@ -45,6 +46,15 @@ async function handleRuntimeMessage(
   message: any,
   sender: chrome.runtime.MessageSender
 ) {
+  if (!message || typeof message !== "object") {
+    return;
+  }
+
+  if (sender.id && sender.id !== chrome.runtime.id) {
+    return;
+  }
+
+  const isExtensionPage = !sender.tab;
   await UserSettings.updateItems();
 
   if (message.action === "getCapture") {
@@ -64,6 +74,9 @@ async function handleRuntimeMessage(
     const targetTabId = await resolveContentTabId(sender.tab);
     await getTotp(message.info, false, targetTabId);
   } else if (message.action === "cachePassphrase") {
+    if (!isExtensionPage) {
+      return;
+    }
     await chrome.storage.session.set({
       cachedPassphrase: message.value,
       cachedKeyId: message.keyId,
@@ -71,22 +84,40 @@ async function handleRuntimeMessage(
     await chrome.alarms.clear("autolock");
     await setAutolock();
   } else if (message.action === "lock") {
+    if (!isExtensionPage) {
+      return;
+    }
     await chrome.storage.session.set({
       cachedPassphrase: null,
       cachedKeyId: null,
     });
   } else if (message.action === "resetAutolock") {
+    if (!isExtensionPage) {
+      return;
+    }
     await chrome.alarms.clear("autolock");
     await setAutolock();
   } else if (message.action === "updateContentTab") {
+    if (!isExtensionPage) {
+      return;
+    }
     await setContentTabId(message.data?.id);
   } else if (message.action === "updateContextMenu") {
+    if (!isExtensionPage) {
+      return;
+    }
     await updateContextMenu();
   }
 }
 
-chrome.runtime.onMessage.addListener((message, sender) => {
-  void handleRuntimeMessage(message, sender);
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  handleRuntimeMessage(message, sender)
+    .then(() => sendResponse({ ok: true }))
+    .catch((err) => {
+      console.error("Error handling runtime message:", err);
+      sendResponse({ ok: false });
+    });
+  return true;
 });
 
 chrome.alarms.onAlarm.addListener(() => {
@@ -123,157 +154,95 @@ async function getTotp(text: string, silent = false, tabId?: number) {
     if (text.indexOf("otpauth-migration://") === 0) {
       const otpUrls = getOTPAuthPerLineFromOPTAuthMigration(text);
       if (otpUrls.length === 0) {
-        !silent && chrome.tabs.sendMessage(id, { action: "errorenc" });
+        !silent && sendTabMessageSafe(id, { action: "migrationfail" });
         return false;
       }
 
-      const getTotpPromises: Array<Promise<boolean>> = [];
-      for (const otpUrl of otpUrls) {
-        getTotpPromises.push(getTotp(otpUrl, true, id));
-      }
-
-      const getTotpResults = await Promise.allSettled(getTotpPromises);
-      const failedCount = getTotpResults.filter((res) => !res).length;
-      if (failedCount === otpUrls.length) {
-        !silent && chrome.tabs.sendMessage(id, { action: "migrationfail" });
-        return false;
-      }
-
-      if (failedCount > 0) {
-        !silent &&
-          chrome.tabs.sendMessage(id, { action: "migrationpartlyfail" });
-        return true;
-      }
-
-      !silent && chrome.tabs.sendMessage(id, { action: "migrationsuccess" });
-      return true;
-    } else if (text === "error decoding QR Code") {
-      !silent && chrome.tabs.sendMessage(id, { action: "errorqr" });
-      return false;
-    } else {
-      !silent && chrome.tabs.sendMessage(id, { action: "text", text });
-      return true;
-    }
-  } else {
-    let uri = text.split("otpauth://")[1];
-    let type = uri.substr(0, 4).toLowerCase();
-    uri = uri.substr(5);
-    let label = uri.split("?")[0];
-    const parameterPart = uri.split("?")[1];
-    if (!label || !parameterPart) {
-      !silent && chrome.tabs.sendMessage(id, { action: "errorqr" });
-      return false;
-    } else {
-      let secret = "";
-      let account: string | undefined;
-      let issuer: string | undefined;
-      let algorithm: string | undefined;
-      let period: number | undefined;
-      let digits: number | undefined;
-
-      try {
-        label = decodeURIComponent(label);
-      } catch (error) {
-        console.error(error);
-      }
-      if (label.indexOf(":") !== -1) {
-        issuer = label.split(":")[0];
-        account = label.split(":")[1];
-      } else {
-        account = label;
-      }
-      const parameters = parameterPart.split("&");
       const {
         cachedPassphrase,
         cachedKeyId,
       } = await chrome.storage.session.get();
-      parameters.forEach((item) => {
-        const parameter = item.split("=");
-        if (parameter[0].toLowerCase() === "secret") {
-          secret = parameter[1];
-        } else if (parameter[0].toLowerCase() === "issuer") {
-          try {
-            issuer = decodeURIComponent(parameter[1]);
-          } catch {
-            issuer = parameter[1];
-          }
-          issuer = issuer.replace(/\+/g, " ");
-        } else if (parameter[0].toLowerCase() === "counter") {
-          // let counter = Number(parameter[1]);
-          // counter = isNaN(counter) || counter < 0 ? 0 : counter;
-        } else if (parameter[0].toLowerCase() === "period") {
-          period = Number(parameter[1]);
-          period =
-            isNaN(period) || period < 0 || period > 60 || 60 % period !== 0
-              ? undefined
-              : period;
-        } else if (parameter[0].toLowerCase() === "digits") {
-          digits = Number(parameter[1]);
-          digits = isNaN(digits) || digits === 0 ? 6 : digits;
-        } else if (parameter[0].toLowerCase() === "algorithm") {
-          algorithm = parameter[1];
-        }
-      });
-
-      if (!secret) {
-        !silent && chrome.tabs.sendMessage(id, { action: "errorqr" });
-        return false;
-      } else if (
-        !/^[0-9a-f]+$/i.test(secret) &&
-        !/^[2-7a-z]+=*$/i.test(secret)
+      const encryption = new Encryption(cachedPassphrase, cachedKeyId);
+      if (
+        (await EntryStorage.hasEncryptionKey()) !==
+        encryption.getEncryptionStatus()
       ) {
-        !silent && chrome.tabs.sendMessage(id, { action: "secretqr", secret });
+        !silent && sendTabMessageSafe(id, { action: "errorenc" });
         return false;
-      } else {
-        const encryption = new Encryption(cachedPassphrase, cachedKeyId);
-        const hash = crypto.randomUUID();
-        if (
-          !/^[2-7a-z]+=*$/i.test(secret) &&
-          /^[0-9a-f]+$/i.test(secret) &&
-          type === "totp"
-        ) {
-          type = "hex";
-        } else if (
-          !/^[2-7a-z]+=*$/i.test(secret) &&
-          /^[0-9a-f]+$/i.test(secret) &&
-          type === "hotp"
-        ) {
-          type = "hhex";
+      }
+
+      const entryData: { [hash: string]: RawOTPStorage } = {};
+      let failedCount = 0;
+      for (const otpUrl of otpUrls) {
+        const parsed = parseOtpAuthUri(otpUrl);
+        if (parsed.ok) {
+          entryData[parsed.entry.hash] = parsed.entry;
+        } else {
+          failedCount++;
         }
-        const entryData: { [hash: string]: RawOTPStorage } = {};
-        entryData[hash] = {
-          account,
-          hash,
-          issuer,
-          secret,
-          type,
-          encrypted: false,
-          index: 0,
-          counter: 0,
-          pinned: false,
-        };
-        if (period) {
-          entryData[hash].period = period;
-        }
-        if (digits) {
-          entryData[hash].digits = digits;
-        }
-        if (algorithm) {
-          entryData[hash].algorithm = algorithm;
-        }
-        if (
-          // If the entries are encrypted and we aren't unlocked, error.
-          (await EntryStorage.hasEncryptionKey()) !==
-          encryption.getEncryptionStatus()
-        ) {
-          !silent && chrome.tabs.sendMessage(id, { action: "errorenc" });
-          return false;
-        }
-        await EntryStorage.import(encryption, entryData);
-        !silent && chrome.tabs.sendMessage(id, { action: "added", account });
+      }
+
+      const succeededCount = Object.keys(entryData).length;
+      if (succeededCount === 0) {
+        !silent && sendTabMessageSafe(id, { action: "migrationfail" });
+        return false;
+      }
+
+      await EntryStorage.import(encryption, entryData);
+
+      if (failedCount > 0) {
+        !silent && sendTabMessageSafe(id, { action: "migrationpartlyfail" });
         return true;
       }
+
+      !silent && sendTabMessageSafe(id, { action: "migrationsuccess" });
+      return true;
+    } else if (text === "error decoding QR Code") {
+      !silent && sendTabMessageSafe(id, { action: "errorqr" });
+      return false;
+    } else {
+      !silent && sendTabMessageSafe(id, { action: "text", text });
+      return true;
     }
+  } else {
+    const parsed = parseOtpAuthUri(text);
+    if (!parsed.ok) {
+      if (parsed.reason === "invalid_secret") {
+        !silent &&
+          sendTabMessageSafe(id, {
+            action: "errorsecret",
+            secret: parsed.secret,
+          });
+      } else {
+        !silent && sendTabMessageSafe(id, { action: "errorqr" });
+      }
+      return false;
+    }
+
+    const {
+      cachedPassphrase,
+      cachedKeyId,
+    } = await chrome.storage.session.get();
+    const encryption = new Encryption(cachedPassphrase, cachedKeyId);
+    if (
+      // If the entries are encrypted and we aren't unlocked, error.
+      (await EntryStorage.hasEncryptionKey()) !==
+      encryption.getEncryptionStatus()
+    ) {
+      !silent && sendTabMessageSafe(id, { action: "errorenc" });
+      return false;
+    }
+
+    const entryData: { [hash: string]: RawOTPStorage } = {
+      [parsed.entry.hash]: parsed.entry,
+    };
+    await EntryStorage.import(encryption, entryData);
+    !silent &&
+      sendTabMessageSafe(id, {
+        action: "added",
+        account: parsed.entry.account || parsed.entry.issuer || "",
+      });
+    return true;
   }
 }
 
@@ -287,8 +256,9 @@ async function handleCommand(command: string) {
   let tab: chrome.tabs.Tab | undefined;
 
   switch (command) {
-    case "scan-qr":
-      if (cachedPassphrase === null || cachedPassphrase === undefined) {
+    case "scan-qr": {
+      const hasEncryptionKey = await EntryStorage.hasEncryptionKey();
+      if (hasEncryptionKey && !cachedPassphrase) {
         return;
       }
 
@@ -307,6 +277,7 @@ async function handleCommand(command: string) {
         sendTabMessageSafe(tab.id, { action: "capture" });
       }
       break;
+    }
 
     case "autofill":
       tab = await getCurrentTab();
@@ -324,12 +295,16 @@ async function handleCommand(command: string) {
 
         const siteName = await getSiteName();
         const entries = await EntryStorage.get();
+        const encryption = new Encryption(cachedPassphrase, cachedKeyId);
+        if (encryption.getEncryptionStatus()) {
+          for (const entry of entries) {
+            entry.applyEncryption(encryption);
+          }
+        }
         const matchedEntries = getMatchedEntries(siteName, entries);
 
         if (matchedEntries && matchedEntries.length === 1) {
           const entry = matchedEntries[0];
-          const encryption = new Encryption(cachedPassphrase, cachedKeyId);
-          entry.applyEncryption(encryption);
 
           if (
             entry.code !== CodeState.Encrypted &&
@@ -337,7 +312,7 @@ async function handleCommand(command: string) {
           ) {
             sendTabMessageSafe(tab.id, {
               action: "pastecode",
-              code: matchedEntries[0].code,
+              code: entry.code,
             });
           }
         }

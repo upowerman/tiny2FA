@@ -7,18 +7,21 @@
     "description": "__MSG_extDesc__",
     "browser_specific_settings": {
         "gecko": {
-            "id": "authenticator@mymindstorm",
+            "id": "tiny2fa@upowerman",
             "strict_min_version": "126.0"
         }
     },
     "icons": {
         "16": "images/icon16.png",
+        "32": "images/icon32.png",
         "48": "images/icon48.png",
         "128": "images/icon128.png"
     },
     "action": {
         "default_icon": {
+            "16": "images/icon16.png",
             "19": "images/icon19.png",
+            "32": "images/icon32.png",
             "38": "images/icon38.png"
         },
         "default_title": "__MSG_extShortName__",
@@ -50,14 +53,6 @@
     ],
     "optional_permissions": [
         "clipboardWrite"
-    ],
-    "host_permissions": [
-        "https://www.google.com/",
-        "https://*.dropboxapi.com/*",
-        "https://www.googleapis.com/*",
-        "https://accounts.google.com/o/oauth2/revoke",
-        "https://graph.microsoft.com/me/*",
-        "https://login.microsoftonline.com/common/oauth2/v2.0/token"
     ],
     "content_security_policy": {
         "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; font-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; default-src 'none'"

@@ -249,7 +249,7 @@ export class OTPEntry implements OTPEntryInterface {
 
     // check if its a rawotpstorage
     const decryptedData = encryption.decryptEncSecret(this);
-    if (decryptedData === null) {
+    if (!decryptedData || typeof decryptedData !== "object") {
       return;
     }
 
@@ -312,7 +312,9 @@ export class OTPEntry implements OTPEntryInterface {
       // don't change the code to async, it will break the mutation
       // for Accounts store to export data
       UserSettings.updateItems().then(() => {
-        this.generate();
+        if (UserSettings.items) {
+          this.generate();
+        }
       });
     }
 

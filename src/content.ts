@@ -5,7 +5,16 @@ import jsQR from "jsqr";
 // @ts-expect-error - injected by vue-svg-loader
 import scanGIF from "../images/scan.gif";
 
-if (!document.getElementById("__ga_grayLayout__")) {
+const contentWindow = (window as unknown) as {
+  __tiny2faContentLoaded?: boolean;
+};
+
+let captureStartX = 0;
+let captureStartY = 0;
+let isDraggingCapture = false;
+
+if (!contentWindow.__tiny2faContentLoaded) {
+  contentWindow.__tiny2faContentLoaded = true;
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.action) {
       case "capture":
@@ -21,8 +30,11 @@ if (!document.getElementById("__ga_grayLayout__")) {
           message.info.captureBoxHeight
         );
         break;
+      case "errorqr":
+        alert(chrome.i18n.getMessage("errorqr"));
+        break;
       case "errorsecret":
-        alert(chrome.i18n.getMessage("errorsecret") + message.secret);
+        alert(chrome.i18n.getMessage("errorsecret") + (message.secret || ""));
         break;
       case "errorenc":
         alert(chrome.i18n.getMessage("phrase_incorrect"));
@@ -46,6 +58,7 @@ if (!document.getElementById("__ga_grayLayout__")) {
         pasteCode(message.code);
         break;
       case "stopCapture": {
+        isDraggingCapture = false;
         const captureBox = document.getElementById("__ga_captureBox__");
         if (captureBox) {
           captureBox.style.display = "none";
@@ -65,10 +78,22 @@ if (!document.getElementById("__ga_grayLayout__")) {
     // https://stackoverflow.com/a/56483156
     return true;
   });
-}
 
-sessionStorage.setItem("captureBoxPositionLeft", "0");
-sessionStorage.setItem("captureBoxPositionTop", "0");
+  window.addEventListener("keydown", (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      const grayLayout = document.getElementById("__ga_grayLayout__");
+      const captureBox = document.getElementById("__ga_captureBox__");
+      if (grayLayout && grayLayout.style.display !== "none") {
+        event.preventDefault();
+        isDraggingCapture = false;
+        grayLayout.style.display = "none";
+        if (captureBox) {
+          captureBox.style.display = "none";
+        }
+      }
+    }
+  });
+}
 
 function showGrayLayout() {
   let grayLayout = document.getElementById("__ga_grayLayout__");
@@ -112,8 +137,9 @@ function grayLayoutDown(event: MouseEvent) {
     return;
   }
 
-  sessionStorage.setItem("captureBoxPositionLeft", event.clientX.toString());
-  sessionStorage.setItem("captureBoxPositionTop", event.clientY.toString());
+  isDraggingCapture = true;
+  captureStartX = event.clientX;
+  captureStartY = event.clientY;
   captureBox.style.left = event.clientX + "px";
   captureBox.style.top = event.clientY + "px";
   captureBox.style.width = "1px";
@@ -128,8 +154,10 @@ function grayLayoutDown(event: MouseEvent) {
 }
 
 function grayLayoutMove(event: MouseEvent) {
-  if (event.button === 1 || event.button === 2) {
-    event.preventDefault();
+  if (!isDraggingCapture || event.button === 1 || event.button === 2) {
+    if (event.button === 1 || event.button === 2) {
+      event.preventDefault();
+    }
     return;
   }
   const captureBox = document.getElementById("__ga_captureBox__");
@@ -137,22 +165,16 @@ function grayLayoutMove(event: MouseEvent) {
     return;
   }
 
-  const captureBoxLeft = Math.min(
-    Number(sessionStorage.getItem("captureBoxPositionLeft")),
-    event.clientX
+  const captureBoxLeft = Math.min(captureStartX, event.clientX);
+  const captureBoxTop = Math.min(captureStartY, event.clientY);
+  const captureBoxWidth = Math.max(
+    0,
+    Math.abs(captureStartX - event.clientX) - 1
   );
-  const captureBoxTop = Math.min(
-    Number(sessionStorage.getItem("captureBoxPositionTop")),
-    event.clientY
+  const captureBoxHeight = Math.max(
+    0,
+    Math.abs(captureStartY - event.clientY) - 1
   );
-  const captureBoxWidth =
-    Math.abs(
-      Number(sessionStorage.getItem("captureBoxPositionLeft")) - event.clientX
-    ) - 1;
-  const captureBoxHeight =
-    Math.abs(
-      Number(sessionStorage.getItem("captureBoxPositionTop")) - event.clientY
-    ) - 1;
   captureBox.style.left = captureBoxLeft + "px";
   captureBox.style.top = captureBoxTop + "px";
   captureBox.style.width = captureBoxWidth + "px";
@@ -167,6 +189,8 @@ function grayLayoutUp(event: MouseEvent) {
     return;
   }
 
+  isDraggingCapture = false;
+
   setTimeout(() => {
     captureBox.style.display = "none";
     grayLayout.style.display = "none";
@@ -177,24 +201,14 @@ function grayLayoutUp(event: MouseEvent) {
     return;
   }
 
-  const captureBoxLeft =
-    Math.min(
-      Number(sessionStorage.getItem("captureBoxPositionLeft")),
-      event.clientX
-    ) + 1;
-  const captureBoxTop =
-    Math.min(
-      Number(sessionStorage.getItem("captureBoxPositionTop")),
-      event.clientY
-    ) + 1;
-  const captureBoxWidth =
-    Math.abs(
-      Number(sessionStorage.getItem("captureBoxPositionLeft")) - event.clientX
-    ) - 1;
-  const captureBoxHeight =
-    Math.abs(
-      Number(sessionStorage.getItem("captureBoxPositionTop")) - event.clientY
-    ) - 1;
+  const captureBoxLeft = Math.min(captureStartX, event.clientX) + 1;
+  const captureBoxTop = Math.min(captureStartY, event.clientY) + 1;
+  const captureBoxWidth = Math.abs(captureStartX - event.clientX) - 1;
+  const captureBoxHeight = Math.abs(captureStartY - event.clientY) - 1;
+
+  if (captureBoxWidth <= 0 || captureBoxHeight <= 0) {
+    return false;
+  }
 
   // make sure captureBox and grayLayout is hidden
   setTimeout(() => {
@@ -282,15 +296,37 @@ async function qrDecode(
   qr.src = url;
 }
 
+function setInputValue(inputBox: HTMLInputElement, code: string) {
+  const nativeSetter = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    "value"
+  )?.set;
+  if (nativeSetter) {
+    nativeSetter.call(inputBox, code);
+  } else {
+    inputBox.value = code;
+  }
+  fireInputEvents(inputBox);
+}
+
+function isEditableVisibleInput(inputBox: HTMLInputElement): boolean {
+  if (inputBox.disabled || inputBox.readOnly) {
+    return false;
+  }
+  const style = window.getComputedStyle(inputBox);
+  return style.display !== "none" && style.visibility !== "hidden";
+}
+
 function pasteCode(code: string) {
   const _inputBoxes = document.getElementsByTagName("input");
   const inputBoxes: HTMLInputElement[] = [];
   for (let i = 0; i < _inputBoxes.length; i++) {
     if (
-      _inputBoxes[i].type === "text" ||
-      _inputBoxes[i].type === "number" ||
-      _inputBoxes[i].type === "tel" ||
-      _inputBoxes[i].type === "password"
+      (_inputBoxes[i].type === "text" ||
+        _inputBoxes[i].type === "number" ||
+        _inputBoxes[i].type === "tel" ||
+        _inputBoxes[i].type === "password") &&
+      isEditableVisibleInput(_inputBoxes[i])
     ) {
       inputBoxes.push(_inputBoxes[i]);
     }
@@ -305,17 +341,17 @@ function pasteCode(code: string) {
     "factor",
     "code",
     "totp",
-    "twoFactorCode",
+    "twofactorcode",
   ];
   for (const inputBox of inputBoxes) {
     for (const identity of identities) {
       if (
         inputBox.name.toLowerCase().indexOf(identity) >= 0 ||
-        inputBox.id.toLowerCase().indexOf(identity) >= 0
+        inputBox.id.toLowerCase().indexOf(identity) >= 0 ||
+        (inputBox.autocomplete || "").toLowerCase() === "one-time-code"
       ) {
         if (!inputBox.value || /^(\d{6}|\d{8})$/.test(inputBox.value)) {
-          inputBox.value = code;
-          fireInputEvents(inputBox);
+          setInputValue(inputBox, code);
         }
         return;
       }
@@ -328,9 +364,11 @@ function pasteCode(code: string) {
       : null;
   if (activeInputBox) {
     const inputBox = activeInputBox as HTMLInputElement;
-    if (!inputBox.value || /^(\d{6}|\d{8})$/.test(inputBox.value)) {
-      inputBox.value = code;
-      fireInputEvents(inputBox);
+    if (
+      isEditableVisibleInput(inputBox) &&
+      (!inputBox.value || /^(\d{6}|\d{8})$/.test(inputBox.value))
+    ) {
+      setInputValue(inputBox, code);
     }
     return;
   }
@@ -340,8 +378,7 @@ function pasteCode(code: string) {
       (!inputBox.value || /^(\d{6}|\d{8})$/.test(inputBox.value)) &&
       inputBox.type !== "password"
     ) {
-      inputBox.value = code;
-      fireInputEvents(inputBox);
+      setInputValue(inputBox, code);
       return;
     }
   }
@@ -361,18 +398,3 @@ function fireInputEvents(inputBox: HTMLInputElement) {
   }
   return;
 }
-
-window.onkeydown = (event: KeyboardEvent) => {
-  if (event.key === "Escape") {
-    event.preventDefault();
-    const grayLayout = document.getElementById("__ga_grayLayout__");
-    const captureBox = document.getElementById("__ga_captureBox__");
-
-    if (grayLayout) {
-      grayLayout.style.display = "none";
-    }
-    if (captureBox) {
-      captureBox.style.display = "none";
-    }
-  }
-};

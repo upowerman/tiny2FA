@@ -55,7 +55,11 @@ export default Vue.extend({
       : "FileImport";
     return {
       importType,
-      shouldShowPassphrase: shouldShowPassphrase(this.$entries),
+      shouldShowPassphrase: shouldShowPassphrase(
+        this.$entries,
+        this.$hasEncryptionKey,
+        this.$encryption
+      ),
     };
   },
   components: {
@@ -75,7 +79,14 @@ export default Vue.extend({
   },
 });
 
-function shouldShowPassphrase(entries: OTPEntryInterface[]) {
+function shouldShowPassphrase(
+  entries: OTPEntryInterface[],
+  hasEncryptionKey: boolean,
+  encryption: EncryptionInterface
+) {
+  if (hasEncryptionKey && !encryption.getEncryptionStatus()) {
+    return true;
+  }
   for (const entry of entries) {
     if (!entry.secret) {
       return true;

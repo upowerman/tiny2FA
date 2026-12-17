@@ -5,7 +5,6 @@ import * as CryptoJS from "crypto-js";
 import { OTPType, OTPAlgorithm } from "../models/otp";
 import { ActionContext } from "vuex";
 import { getSiteName, getMatchedEntriesHash } from "../utils";
-import { isChromium } from "../browser";
 import { StorageLocation, UserSettings } from "../models/settings";
 import { DataType } from "../models/otp";
 
@@ -152,7 +151,10 @@ export class Accounts implements Module {
           }
         },
         pinEntry(state: AccountsState, entry: OTPEntryInterface) {
-          state.entries[entry.index].pinned = !entry.pinned;
+          const idx = state.entries.findIndex((e) => e.hash === entry.hash);
+          if (idx !== -1) {
+            state.entries[idx].pinned = !state.entries[idx].pinned;
+          }
         },
         updateExport(
           state: AccountsState,
@@ -209,6 +211,9 @@ export class Accounts implements Module {
           entry: OTPEntryInterface
         ) => {
           state.state.entries.unshift(entry);
+          for (let i = 0; i < state.state.entries.length; i++) {
+            state.state.entries[i].index = i;
+          }
           state.commit(
             "updateExport",
             await EntryStorage.getExport(state.state.entries)
@@ -355,12 +360,12 @@ export class Accounts implements Module {
 
               // if not uuidv4 regen
               if (
-                /[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}/i.test(
+                !/^[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/i.test(
                   entry.hash
                 )
               ) {
-                entry.genUUID();
                 toRemove.push(entry.hash);
+                entry.genUUID();
               }
             }
 
@@ -455,7 +460,7 @@ export class Accounts implements Module {
               await entry.changeEncryption(new Encryption(saltedHash, key.id));
               // if not uuidv4 regen
               if (
-                /[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}/i.test(
+                !/^[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/i.test(
                   entry.hash
                 )
               ) {
@@ -476,12 +481,10 @@ export class Accounts implements Module {
               [key.id]: key,
             });
             await EntryStorage.set(state.state.entries);
-            // remove unlinked keys when there is at least one entry
-            if (state.state.entries.length !== 0) {
-              for (const storedKey of keys) {
-                if (!linkedKeys.has(storedKey.id)) {
-                  removeKeys.push(storedKey.id);
-                }
+            // remove unlinked keys (also clean up old keys when vault has 0 entries)
+            for (const storedKey of keys) {
+              if (storedKey.id !== key.id && !linkedKeys.has(storedKey.id)) {
+                removeKeys.push(storedKey.id);
               }
             }
             if (removeKeys.length) {
@@ -496,11 +499,6 @@ export class Accounts implements Module {
 
             await state.dispatch("updateEntries");
 
-            // https://github.com/Authenticator-Extension/Authenticator/issues/412
-            if (isChromium) {
-              await BrowserStorage.clearLogs();
-            }
-
             chrome.runtime.sendMessage({
               action: "cachePassphrase",
               value: saltedHash,
@@ -513,12 +511,18 @@ export class Accounts implements Module {
             await EntryStorage.set(state.state.entries);
 
             await BrowserStorage.remove("key");
-            const keyId = state.state.encryption
-              .get(state.state.defaultEncryption)
-              ?.getEncryptionKeyId();
-            if (keyId) {
-              await BrowserStorage.remove(keyId);
+            const storedKeys = await BrowserStorage.getKeys();
+            if (!isOldKey(storedKeys) && storedKeys.length > 0) {
+              await BrowserStorage.remove(storedKeys.map((k) => k.id));
+            } else {
+              const keyId = state.state.encryption
+                .get(state.state.defaultEncryption)
+                ?.getEncryptionKeyId();
+              if (keyId) {
+                await BrowserStorage.remove(keyId);
+              }
             }
+            state.state.encryption.clear();
             state.state.defaultEncryption = "";
 
             await state.dispatch("updateEntries");
@@ -594,9 +598,7 @@ export class Accounts implements Module {
             ) {
               UserSettings.items.storageLocation = StorageLocation.Local;
               await chrome.storage.sync.clear();
-              await chrome.storage.local.set({
-                UserSettings: UserSettings.items,
-              });
+              await UserSettings.commitItems();
               return "updateSuccess";
             } else {
               throw " All data not transferred successfully.";
@@ -609,6 +611,8 @@ export class Accounts implements Module {
             const localData = await chrome.storage.local.get();
             if (localData?.UserSettings) {
               delete localData.UserSettings;
+            }
+            if (Object.keys(localData).length > 0) {
               await chrome.storage.sync.set(localData);
             }
             const syncData = await chrome.storage.sync.get();
@@ -652,10 +656,10 @@ export class Accounts implements Module {
 }
 
 async function genHash(value: string) {
-  const randomValues = window.crypto.getRandomValues(new Uint16Array(8));
+  const randomValues = window.crypto.getRandomValues(new Uint8Array(16));
   let salt = "";
   for (const byte of randomValues) {
-    salt += byte.toString(16);
+    salt += byte.toString(16).padStart(2, "0");
   }
 
   const rawHash = await argonHash(value, salt);

@@ -1,15 +1,87 @@
 import { BrowserStorage, isOldKey } from "./storage";
 
-function postArgonMessage<T>(payload: Record<string, unknown>): Promise<T> {
+let sandboxReadyPromise: Promise<void> | null = null;
+
+function waitForSandboxReady(iframe: HTMLIFrameElement): Promise<void> {
+  if (sandboxReadyPromise) {
+    return sandboxReadyPromise;
+  }
+
+  sandboxReadyPromise = new Promise<void>((resolve, reject) => {
+    const contentWindow = iframe.contentWindow;
+    if (!contentWindow) {
+      sandboxReadyPromise = null;
+      reject(new Error("argon-sandbox contentWindow missing!"));
+      return;
+    }
+
+    const requestId = crypto.randomUUID();
+    let settled = false;
+
+    const onPong = (response: MessageEvent) => {
+      if (
+        response.source !== contentWindow ||
+        !response.data ||
+        response.data.requestId !== requestId
+      ) {
+        return;
+      }
+      if (!settled) {
+        settled = true;
+        cleanup();
+        resolve();
+      }
+    };
+
+    window.addEventListener("message", onPong);
+    const sendPing = () => {
+      try {
+        contentWindow.postMessage({ action: "ping", requestId }, "*");
+      } catch {
+        // Ignore transient postMessage failures while iframe is initializing
+      }
+    };
+
+    sendPing();
+    const pollTimer = window.setInterval(sendPing, 50);
+    const timeoutTimer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        sandboxReadyPromise = null;
+        reject(new Error("argon-sandbox initialization timed out"));
+      }
+    }, 10000);
+
+    function cleanup() {
+      window.removeEventListener("message", onPong);
+      window.clearInterval(pollTimer);
+      window.clearTimeout(timeoutTimer);
+    }
+  });
+
+  return sandboxReadyPromise;
+}
+
+async function postArgonMessage<T>(
+  payload: Record<string, unknown>
+): Promise<T> {
   const iframe = document.getElementById("argon-sandbox");
   if (!(iframe instanceof HTMLIFrameElement) || !iframe.contentWindow) {
     throw new Error("argon-sandbox missing!");
   }
 
+  await waitForSandboxReady(iframe);
+
   const contentWindow = iframe.contentWindow;
   const requestId = crypto.randomUUID();
 
-  return new Promise<T>((resolve) => {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      window.removeEventListener("message", onMessage);
+      reject(new Error("argon2 operation timed out"));
+    }, 30000);
+
     const onMessage = (response: MessageEvent) => {
       if (
         response.source !== contentWindow ||
@@ -18,7 +90,12 @@ function postArgonMessage<T>(payload: Record<string, unknown>): Promise<T> {
       ) {
         return;
       }
+      window.clearTimeout(timer);
       window.removeEventListener("message", onMessage);
+      if (response.data.error) {
+        reject(new Error(String(response.data.error)));
+        return;
+      }
       resolve(response.data.response as T);
     };
 

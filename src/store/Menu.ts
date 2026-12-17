@@ -14,7 +14,10 @@ export class Menu implements Module {
         smartFilter: UserSettings.items.smartFilter === true,
         enableContextMenu: UserSettings.items.enableContextMenu === true,
         theme: UserSettings.items.theme || (isSafari ? "flat" : "normal"),
-        autolock: Number(UserSettings.items.autolock) || 30,
+        autolock:
+          UserSettings.items.autolock !== undefined
+            ? Number(UserSettings.items.autolock)
+            : 30,
         backupDisabled: await ManagedStorage.get("disableBackup", false),
         exportDisabled: await ManagedStorage.get("disableExport", false),
         enforcePassword: await ManagedStorage.get("enforcePassword", false),
@@ -72,6 +75,10 @@ export class Menu implements Module {
       document.body.style.marginBottom = 480 * (zoom / 100 - 1) + "px";
       document.body.style.marginRight = 320 * (zoom / 100 - 1) + "px";
       document.body.style.transform = "scale(" + zoom / 100 + ")";
+    } else {
+      document.body.style.marginBottom = "";
+      document.body.style.marginRight = "";
+      document.body.style.transform = "";
     }
   }
 }

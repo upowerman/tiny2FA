@@ -11,7 +11,7 @@
     v-on:click="copyCode(entry)"
     v-on:keydown.enter="copyCode(entry)"
   >
-    <div class="deleteAction" v-on:click="removeEntry(entry)">
+    <div class="deleteAction" v-on:click.stop="removeEntry(entry)">
       <IconMinusCircle />
     </div>
     <div
@@ -32,9 +32,9 @@
       </svg>
     </div>
     <div
-      v-bind:class="{ counter: true, disabled: style.hotpDiabled }"
+      v-bind:class="{ counter: true, disabled: style.hotpDisabled }"
       v-if="entry.type === OTPType.hotp || entry.type === OTPType.hhex"
-      v-on:click="nextCode(entry)"
+      v-on:click.stop="nextCode(entry)"
     >
       <IconRedo />
     </div>
@@ -49,7 +49,7 @@
         v-bind:placeholder="i18n.issuer"
         type="text"
         v-model="entry.issuer"
-        v-on:change="entry.update(encryption)"
+        v-on:change="entry.update()"
       />
     </div>
     <div
@@ -66,7 +66,7 @@
         v-bind:placeholder="i18n.accountName"
         type="text"
         v-model="entry.account"
-        v-on:change="entry.update(encryption)"
+        v-on:change="entry.update()"
       />
     </div>
     <div
@@ -184,7 +184,7 @@ export default Vue.extend({
       return;
     },
     async nextCode(entry: OTPEntry) {
-      if (this.$store.state.style.hotpDisabled) {
+      if (this.$store.state.style.style.hotpDisabled) {
         return;
       }
       this.$store.commit("style/toggleHotpDisabled");

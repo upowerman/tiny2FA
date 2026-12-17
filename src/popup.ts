@@ -134,6 +134,16 @@ async function init() {
     "keyup",
     (e) => {
       if (e.key === "/") {
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (
+          activeEl &&
+          (activeEl.tagName === "INPUT" ||
+            activeEl.tagName === "TEXTAREA" ||
+            activeEl.tagName === "SELECT" ||
+            activeEl.isContentEditable)
+        ) {
+          return;
+        }
         if (instance.$store.getters["style/isMenuShown"]) {
           return;
         }

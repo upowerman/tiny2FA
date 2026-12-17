@@ -63,7 +63,11 @@ export class Encryption implements EncryptionInterface {
         return null;
       }
 
-      return JSON.parse(decryptedData);
+      const parsed = JSON.parse(decryptedData);
+      if (!parsed || typeof parsed !== "object") {
+        return null;
+      }
+      return parsed;
     } catch (error) {
       return null;
     }

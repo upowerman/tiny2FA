@@ -126,8 +126,12 @@ export default Vue.extend({
         }
       },
       set(autolock: number) {
-        this.$store.commit("menu/setAutolock", autolock);
-        chrome.runtime.sendMessage({ action: "resetAutolock" });
+        const normalized = Math.max(0, Number(autolock) || 0);
+        this.$store.commit("menu/setAutolock", normalized);
+        UserSettings.items.autolock = normalized;
+        UserSettings.commitItems().then(() => {
+          chrome.runtime.sendMessage({ action: "resetAutolock" });
+        });
       },
     },
     storageArea() {
@@ -179,16 +183,30 @@ export default Vue.extend({
       this.$store.commit("currentView/changeView", "LoadingPage");
       this.$store
         .dispatch("accounts/migrateStorage", this.newStorageLocation)
-        .then((m) => {
-          this.$store.commit("notification/alert", this.i18n[m]);
-          this.$store.commit("currentView/changeView", "PreferencesPage");
-        }),
-        (r: string) => {
-          this.$store.commit("notification/alert", this.i18n.updateFailure + r);
-          this.$store.commit("currentView/changeView", "PreferencesPage");
-        };
+        .then(
+          (m) => {
+            this.$store.commit("notification/alert", this.i18n[m]);
+            this.$store.commit("currentView/changeView", "PreferencesPage");
+          },
+          (r: string) => {
+            this.$store.commit(
+              "notification/alert",
+              this.i18n.updateFailure + r
+            );
+            this.$store.commit("currentView/changeView", "PreferencesPage");
+          }
+        );
     },
     requireContextMenuPermission() {
+      if (!this.enableContextMenu) {
+        UserSettings.commitItems().then(() => {
+          chrome.runtime.sendMessage({
+            action: "updateContextMenu",
+          });
+        });
+        return;
+      }
+
       chrome.permissions.request(
         {
           permissions: ["contextMenus"],
@@ -198,8 +216,10 @@ export default Vue.extend({
             this.enableContextMenu = false;
             return;
           }
-          chrome.runtime.sendMessage({
-            action: "updateContextMenu",
+          UserSettings.commitItems().then(() => {
+            chrome.runtime.sendMessage({
+              action: "updateContextMenu",
+            });
           });
         }
       );

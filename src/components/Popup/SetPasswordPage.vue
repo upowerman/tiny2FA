@@ -69,21 +69,27 @@ export default Vue.extend({
     async removePassphrase() {
       this.$store.commit("currentView/changeView", "LoadingPage");
 
-      if (this.defaultEncryption) {
-        const isCorrectPassword = await verifyPasswordUsingKeyID(
-          this.defaultEncryption,
-          this.currentPhrase
-        );
-        if (!isCorrectPassword) {
-          this.$store.commit("notification/alert", this.i18n.phrase_not_match);
-          this.$store.commit("currentView/changeView", "SetPasswordPage");
-          return;
+      try {
+        if (this.defaultEncryption) {
+          const isCorrectPassword = await verifyPasswordUsingKeyID(
+            this.defaultEncryption,
+            this.currentPhrase
+          );
+          if (!isCorrectPassword) {
+            this.$store.commit("notification/alert", this.i18n.phrase_wrong);
+            this.$store.commit("currentView/changeView", "SetPasswordPage");
+            return;
+          }
         }
-      }
 
-      await this.$store.dispatch("accounts/changePassphrase", "");
-      this.$store.commit("notification/alert", this.i18n.updateSuccess);
-      this.$store.commit("style/hideInfo");
+        await this.$store.dispatch("accounts/changePassphrase", "");
+        this.$store.commit("notification/alert", this.i18n.updateSuccess);
+        this.$store.commit("style/hideInfo");
+      } catch (error) {
+        console.error(error);
+        this.$store.commit("notification/alert", this.i18n.updateFailure);
+        this.$store.commit("currentView/changeView", "SetPasswordPage");
+      }
       return;
     },
     async changePassphrase() {
@@ -105,21 +111,27 @@ export default Vue.extend({
 
       this.$store.commit("currentView/changeView", "LoadingPage");
 
-      if (this.defaultEncryption) {
-        const isCorrectPassword = await verifyPasswordUsingKeyID(
-          this.defaultEncryption,
-          this.currentPhrase
-        );
-        if (!isCorrectPassword) {
-          this.$store.commit("notification/alert", this.i18n.phrase_wrong);
-          this.$store.commit("currentView/changeView", "SetPasswordPage");
-          return;
+      try {
+        if (this.defaultEncryption) {
+          const isCorrectPassword = await verifyPasswordUsingKeyID(
+            this.defaultEncryption,
+            this.currentPhrase
+          );
+          if (!isCorrectPassword) {
+            this.$store.commit("notification/alert", this.i18n.phrase_wrong);
+            this.$store.commit("currentView/changeView", "SetPasswordPage");
+            return;
+          }
         }
-      }
 
-      await this.$store.dispatch("accounts/changePassphrase", this.phrase);
-      this.$store.commit("notification/alert", this.i18n.updateSuccess);
-      this.$store.commit("style/hideInfo");
+        await this.$store.dispatch("accounts/changePassphrase", this.phrase);
+        this.$store.commit("notification/alert", this.i18n.updateSuccess);
+        this.$store.commit("style/hideInfo");
+      } catch (error) {
+        console.error(error);
+        this.$store.commit("notification/alert", this.i18n.updateFailure);
+        this.$store.commit("currentView/changeView", "SetPasswordPage");
+      }
       return;
     },
   },

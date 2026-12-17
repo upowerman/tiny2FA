@@ -68,16 +68,164 @@ function wordArrayToByteArray(wordArray: CryptoJS.lib.WordArray) {
   return byteArray;
 }
 
-function byteArray2String(bytes: number[]) {
-  return String.fromCharCode.apply(null, bytes);
+function decodeUtf8(bytes: Uint8Array): string {
+  if (typeof TextDecoder !== "undefined") {
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+  let result = "";
+  for (let i = 0; i < bytes.length; i++) {
+    result += String.fromCharCode(bytes[i]);
+  }
+  return result;
 }
 
-function subBytesArray(bytes: number[], start: number, length: number) {
-  const subBytes: number[] = [];
-  for (let i = 0; i < length; i++) {
-    subBytes.push(bytes[start + i]);
+function readVarint(
+  data: Uint8Array,
+  offset: number
+): { value: number; nextOffset: number } | null {
+  let result = 0;
+  let multiplier = 1;
+  let pos = offset;
+  while (pos < data.length) {
+    const byte = data[pos++];
+    result += (byte & 0x7f) * multiplier;
+    if ((byte & 0x80) === 0) {
+      return { value: result, nextOffset: pos };
+    }
+    multiplier *= 128;
+    if (pos - offset > 10) {
+      return null;
+    }
   }
-  return subBytes;
+  return null;
+}
+
+function skipField(
+  data: Uint8Array,
+  offset: number,
+  wireType: number
+): number | null {
+  switch (wireType) {
+    case 0: {
+      const v = readVarint(data, offset);
+      return v ? v.nextOffset : null;
+    }
+    case 1:
+      return offset + 8 <= data.length ? offset + 8 : null;
+    case 2: {
+      const len = readVarint(data, offset);
+      if (!len || len.nextOffset + len.value > data.length) {
+        return null;
+      }
+      return len.nextOffset + len.value;
+    }
+    case 5:
+      return offset + 4 <= data.length ? offset + 4 : null;
+    default:
+      return null;
+  }
+}
+
+function parseOtpParameters(buf: Uint8Array): string | null {
+  let offset = 0;
+  let secretBytes: Uint8Array | null = null;
+  let account = "";
+  let issuer = "";
+  let algorithm = "SHA1";
+  let digits = 6;
+  let type = "totp";
+  let counter = 0;
+
+  while (offset < buf.length) {
+    const tag = readVarint(buf, offset);
+    if (!tag) {
+      break;
+    }
+    offset = tag.nextOffset;
+    const fieldNumber = tag.value >>> 3;
+    const wireType = tag.value & 0x07;
+
+    if (fieldNumber === 1 && wireType === 2) {
+      const len = readVarint(buf, offset);
+      if (!len || len.nextOffset + len.value > buf.length) {
+        return null;
+      }
+      secretBytes = buf.subarray(len.nextOffset, len.nextOffset + len.value);
+      offset = len.nextOffset + len.value;
+    } else if (fieldNumber === 2 && wireType === 2) {
+      const len = readVarint(buf, offset);
+      if (!len || len.nextOffset + len.value > buf.length) {
+        return null;
+      }
+      account = decodeUtf8(
+        buf.subarray(len.nextOffset, len.nextOffset + len.value)
+      );
+      offset = len.nextOffset + len.value;
+    } else if (fieldNumber === 3 && wireType === 2) {
+      const len = readVarint(buf, offset);
+      if (!len || len.nextOffset + len.value > buf.length) {
+        return null;
+      }
+      issuer = decodeUtf8(
+        buf.subarray(len.nextOffset, len.nextOffset + len.value)
+      );
+      offset = len.nextOffset + len.value;
+    } else if (fieldNumber === 4 && wireType === 0) {
+      const val = readVarint(buf, offset);
+      if (!val) {
+        return null;
+      }
+      algorithm =
+        ["SHA1", "SHA1", "SHA256", "SHA512", "MD5"][val.value] || "SHA1";
+      offset = val.nextOffset;
+    } else if (fieldNumber === 5 && wireType === 0) {
+      const val = readVarint(buf, offset);
+      if (!val) {
+        return null;
+      }
+      digits = [6, 6, 8][val.value] || 6;
+      offset = val.nextOffset;
+    } else if (fieldNumber === 6 && wireType === 0) {
+      const val = readVarint(buf, offset);
+      if (!val) {
+        return null;
+      }
+      type = ["totp", "hotp", "totp"][val.value] || "totp";
+      offset = val.nextOffset;
+    } else if (fieldNumber === 7 && wireType === 0) {
+      const val = readVarint(buf, offset);
+      if (!val) {
+        return null;
+      }
+      counter = val.value;
+      offset = val.nextOffset;
+    } else {
+      const skipped = skipField(buf, offset, wireType);
+      if (skipped === null) {
+        break;
+      }
+      offset = skipped;
+    }
+  }
+
+  if (!secretBytes || secretBytes.length === 0) {
+    return null;
+  }
+
+  const secret = byteArray2Base32(Array.from(secretBytes));
+  const encodedAccount = encodeURIComponent(account);
+  const encodedIssuer = encodeURIComponent(issuer);
+  let label = encodedAccount;
+  if (issuer && !account.startsWith(`${issuer}:`)) {
+    label = `${encodedIssuer}:${encodedAccount}`;
+  } else if (!issuer && account.includes(":")) {
+    label = `:${encodedAccount}`;
+  }
+  let line = `otpauth://${type}/${label}?secret=${secret}&issuer=${encodedIssuer}&algorithm=${algorithm}&digits=${digits}`;
+  if (type === "hotp") {
+    line += `&counter=${counter}`;
+  }
+  return line;
 }
 
 export function getOTPAuthPerLineFromOPTAuthMigration(migrationUri: string) {
@@ -85,45 +233,54 @@ export function getOTPAuthPerLineFromOPTAuthMigration(migrationUri: string) {
     return [];
   }
 
-  const base64Data = decodeURIComponent(migrationUri.split("data=")[1]);
-  const wordArrayData = CryptoJS.enc.Base64.parse(base64Data);
-  const byteData = wordArrayToByteArray(wordArrayData);
+  const queryIdx = migrationUri.indexOf("?");
+  if (queryIdx === -1) {
+    return [];
+  }
+
+  const params = new URLSearchParams(migrationUri.slice(queryIdx + 1));
+  const base64Data = params.get("data");
+  if (!base64Data) {
+    return [];
+  }
+
+  const normalizedBase64 = base64Data.replace(/ /g, "+");
+  const wordArrayData = CryptoJS.enc.Base64.parse(normalizedBase64);
+  const byteData = new Uint8Array(wordArrayToByteArray(wordArrayData));
   const lines: string[] = [];
   let offset = 0;
+
   while (offset < byteData.length) {
-    if (byteData[offset] !== 10) {
+    const tag = readVarint(byteData, offset);
+    if (!tag) {
       break;
     }
-    const lineLength = byteData[offset + 1];
-    const secretStart = offset + 4;
-    const secretLength = byteData[offset + 3];
-    const secretBytes = subBytesArray(byteData, secretStart, secretLength);
-    const secret = byteArray2Base32(secretBytes);
-    const accountStart = secretStart + secretLength + 2;
-    const accountLength = byteData[secretStart + secretLength + 1];
-    const accountBytes = subBytesArray(byteData, accountStart, accountLength);
-    const account = byteArray2String(accountBytes);
-    const isserStart = accountStart + accountLength + 2;
-    const isserLength = byteData[accountStart + accountLength + 1];
-    const issuerBytes = subBytesArray(byteData, isserStart, isserLength);
-    const issuer = byteArray2String(issuerBytes);
-    const algorithm = ["SHA1", "SHA1", "SHA256", "SHA512", "MD5"][
-      byteData[isserStart + isserLength + 1]
-    ];
-    const digits = [6, 6, 8][byteData[isserStart + isserLength + 3]];
-    const type = ["totp", "hotp", "totp"][
-      byteData[isserStart + isserLength + 5]
-    ];
-    let line = `otpauth://${type}/${account}?secret=${secret}&issuer=${issuer}&algorithm=${algorithm}&digits=${digits}`;
-    if (type === "hotp") {
-      let counter = 1;
-      if (isserStart + isserLength + 7 <= lineLength) {
-        counter = byteData[isserStart + isserLength + 7];
+    offset = tag.nextOffset;
+    const fieldNumber = tag.value >>> 3;
+    const wireType = tag.value & 0x07;
+
+    if (fieldNumber === 1 && wireType === 2) {
+      const len = readVarint(byteData, offset);
+      if (!len || len.nextOffset + len.value > byteData.length) {
+        break;
       }
-      line += `&counter=${counter}`;
+      const entryBuf = byteData.subarray(
+        len.nextOffset,
+        len.nextOffset + len.value
+      );
+      const parsed = parseOtpParameters(entryBuf);
+      if (parsed) {
+        lines.push(parsed);
+      }
+      offset = len.nextOffset + len.value;
+    } else {
+      const skipped = skipField(byteData, offset, wireType);
+      if (skipped === null) {
+        break;
+      }
+      offset = skipped;
     }
-    lines.push(line);
-    offset += lineLength + 2;
   }
+
   return lines;
 }

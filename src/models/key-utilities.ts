@@ -48,6 +48,9 @@ export class KeyUtilities {
         padding++;
       } else {
         const val = base32chars.indexOf(base32.charAt(i).toUpperCase());
+        if (val === -1) {
+          throw new Error("Invalid Base32 string");
+        }
         bits += this.leftpad(val.toString(2), 5, "0");
       }
     }
@@ -160,7 +163,7 @@ export class KeyUtilities {
     }
 
     if (type !== OTPType.hotp && type !== OTPType.hhex) {
-      let epoch = Math.round(new Date().getTime() / 1000.0);
+      let epoch = Math.floor(Date.now() / 1000);
       if (clockOffset) {
         epoch = epoch + Number(clockOffset);
       }

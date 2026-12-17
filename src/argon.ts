@@ -4,27 +4,53 @@ window.addEventListener("message", (event) => {
   const message = event.data;
   const source = event.source as Window;
 
-  if (!source) {
+  if (!source || !message || typeof message !== "object") {
     return;
   }
 
   switch (message.action) {
+    case "ping":
+      source.postMessage(
+        { requestId: message.requestId, response: "pong" },
+        event.origin
+      );
+      break;
+
     case "hash":
-      Argon.hash(message.value, message.salt).then((hash) => {
-        source.postMessage(
-          { requestId: message.requestId, response: hash },
-          event.origin
-        );
-      });
+      Argon.hash(message.value, message.salt)
+        .then((hash) => {
+          source.postMessage(
+            { requestId: message.requestId, response: hash },
+            event.origin
+          );
+        })
+        .catch((err) => {
+          console.error("Error computing argon2 hash", err);
+          source.postMessage(
+            {
+              requestId: message.requestId,
+              error: err instanceof Error ? err.message : String(err),
+            },
+            event.origin
+          );
+        });
       break;
 
     case "verify":
-      Argon.compareHash(message.hash, message.value).then((result) => {
-        source.postMessage(
-          { requestId: message.requestId, response: result },
-          event.origin
-        );
-      });
+      Argon.compareHash(message.hash, message.value)
+        .then((result) => {
+          source.postMessage(
+            { requestId: message.requestId, response: result },
+            event.origin
+          );
+        })
+        .catch((err) => {
+          console.error("Error verifying argon2 hash", err);
+          source.postMessage(
+            { requestId: message.requestId, response: false },
+            event.origin
+          );
+        });
       break;
 
     default:

@@ -60,7 +60,7 @@ postCompile () {
         cp manifests/manifest-$1-testing.json $1/manifest.json
     else
         cp manifests/manifest-$1.json $1/manifest.json
-        rm -f $1/view/test.html $1/css/mocha.css*
+        rm -f $1/view/test.html $1/view/qrdebug.html $1/dist/qrdebug.js* $1/css/mocha.css*
         find $1 -name "*.map" -delete
     fi
 

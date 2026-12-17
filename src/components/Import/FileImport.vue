@@ -12,10 +12,10 @@
       <a-text-input
         :label="i18n.phrase"
         type="password"
-        @enter="readFilePassphrase = true"
+        @enter="submitFilePassphrase()"
         v-model="importFilePassphrase"
       />
-      <a-button @click="readFilePassphrase = true">{{ i18n.ok }}</a-button>
+      <a-button @click="submitFilePassphrase()">{{ i18n.ok }}</a-button>
     </div>
   </div>
 </template>
@@ -30,11 +30,15 @@ import { EntryStorage } from "../../models/storage";
 import { Encryption } from "../../models/encryption";
 
 export default Vue.extend({
-  data: function () {
+  data: function (): {
+    getFilePassphrase: boolean;
+    importFilePassphrase: string;
+    passphraseResolver: ((passphrase: string) => void) | null;
+  } {
     return {
       getFilePassphrase: false,
-      readFilePassphrase: false,
       importFilePassphrase: "",
+      passphraseResolver: null,
     };
   },
   methods: {
@@ -153,20 +157,18 @@ export default Vue.extend({
       }
       return;
     },
-    async getOldPassphrase() {
-      this.getFilePassphrase = true;
-      while (true) {
-        if (this.readFilePassphrase) {
-          if (this.importFilePassphrase) {
-            this.readFilePassphrase = false;
-            break;
-          } else {
-            this.readFilePassphrase = false;
-          }
-        }
-        await new Promise((resolve) => setTimeout(resolve, 250));
+    submitFilePassphrase() {
+      if (this.importFilePassphrase && this.passphraseResolver) {
+        const resolve = this.passphraseResolver;
+        this.passphraseResolver = null;
+        resolve(this.importFilePassphrase);
       }
-      return this.importFilePassphrase;
+    },
+    getOldPassphrase(): Promise<string> {
+      this.getFilePassphrase = true;
+      return new Promise<string>((resolve) => {
+        this.passphraseResolver = resolve;
+      });
     },
   },
 });

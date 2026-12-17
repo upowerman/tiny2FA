@@ -83,7 +83,6 @@ export default Vue.extend({
       } else {
         alert(this.i18n.updateFailure);
         if (closeWindow) {
-          window.alert(this.i18n.updateFailure);
           window.close();
         }
       }
@@ -148,6 +147,7 @@ async function getOtpUrlFromQrFile(file: File): Promise<string | null> {
               return resolve(null);
             }
           };
+          image.onerror = () => resolve(null);
           image.src = imageUrl;
         } else {
           if (
@@ -161,6 +161,7 @@ async function getOtpUrlFromQrFile(file: File): Promise<string | null> {
       };
       qrReader.decode(imageUrl);
     };
+    reader.onerror = () => resolve(null);
     reader.readAsDataURL(file);
   });
 }

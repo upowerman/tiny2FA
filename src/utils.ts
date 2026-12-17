@@ -1,6 +1,9 @@
 export async function getSiteName() {
   const tab = await getCurrentTab();
-  const query = new URLSearchParams(document.location.search.substring(1));
+  const query =
+    typeof document !== "undefined"
+      ? new URLSearchParams(document.location.search.substring(1))
+      : new URLSearchParams();
 
   let title: string | null;
   let url: string | null;
@@ -8,8 +11,8 @@ export async function getSiteName() {
   const urlFromQuery = query.get("url");
 
   if (titleFromQuery && urlFromQuery) {
-    title = decodeURIComponent(titleFromQuery);
-    url = decodeURIComponent(urlFromQuery);
+    title = titleFromQuery.replace(/[^a-z0-9]/gi, "").toLowerCase();
+    url = urlFromQuery;
   } else {
     if (!tab) {
       return [null, null];
@@ -23,8 +26,13 @@ export async function getSiteName() {
     return [title, null];
   }
 
-  const urlParser = new URL(url);
-  const hostname = urlParser.hostname; // it's always lower case
+  let hostname: string;
+  try {
+    const urlParser = new URL(url);
+    hostname = urlParser.hostname; // it's always lower case
+  } catch {
+    return [title, null];
+  }
 
   // try to parse name from hostname
   // i.e. hostname is www.example.com
@@ -99,6 +107,18 @@ export function getMatchedEntriesHash(
   return false;
 }
 
+function hostMatchesRule(siteHost: string, ruleHost: string): boolean {
+  const normalizedSite = siteHost.trim().toLowerCase();
+  const normalizedRule = ruleHost.trim().toLowerCase().replace(/^\.+/, "");
+  if (!normalizedSite || !normalizedRule) {
+    return false;
+  }
+  return (
+    normalizedSite === normalizedRule ||
+    normalizedSite.endsWith("." + normalizedRule)
+  );
+}
+
 function isMatchedEntry(
   siteName: Array<string | null>,
   entry: OTPEntryInterface
@@ -119,9 +139,10 @@ function isMatchedEntry(
   const siteHost = siteName[2] || "";
 
   if (issuerHostMatches.length > 1) {
-    if (siteHost && siteHost.indexOf(issuerHostMatches[1]) !== -1) {
+    if (siteHost && hostMatchesRule(siteHost, issuerHostMatches[1])) {
       return true;
     }
+    return false;
   }
   // site title should be more detailed
   // so we use siteTitle.indexOf(issuer)

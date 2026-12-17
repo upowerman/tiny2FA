@@ -158,21 +158,6 @@ export class BrowserStorage {
     }
     return;
   }
-
-  // Use for Chrome only.
-  // https://github.com/Authenticator-Extension/Authenticator/issues/412
-  static async clearLogs() {
-    const storageLocation = await this.getStorageLocation();
-    if (storageLocation === "local") {
-      const data = await chrome.storage.local.get();
-      await chrome.storage.local.clear();
-      await chrome.storage.local.set(data);
-    } else if (storageLocation === "sync") {
-      const data = await chrome.storage.sync.get();
-      await chrome.storage.sync.clear();
-      await chrome.storage.sync.set(data);
-    }
-  }
 }
 
 export function isOldKey(key: unknown): key is OldKey {
@@ -287,8 +272,8 @@ export class EntryStorage {
         keyId: entry.encryption.getEncryptionKeyId(),
         index: entry.index,
       };
-    } else if (encrypted) {
-      console.error("Could not encrypt malformed entry: ", entry);
+    } else if (!unencrypted && encrypted) {
+      throw new Error("Could not encrypt malformed entry: missing keyId");
     }
 
     return storageItem;
@@ -368,20 +353,16 @@ export class EntryStorage {
   }
 
   static getExport(data: OTPEntryInterface[], encrypted?: boolean) {
-    try {
-      const exportData: { [hash: string]: OTPStorage } = {};
-      for (const entry of data) {
-        // Skip unable-decrypted data
-        if (entry.code === CodeState.Encrypted || !entry.secret) {
-          continue;
-        }
-
-        exportData[entry.hash] = this.getOTPStorageFromEntry(entry, !encrypted);
+    const exportData: { [hash: string]: OTPStorage } = {};
+    for (const entry of data) {
+      // Skip unable-decrypted data
+      if (entry.code === CodeState.Encrypted || !entry.secret) {
+        continue;
       }
-      return exportData;
-    } catch (error) {
-      return error;
+
+      exportData[entry.hash] = this.getOTPStorageFromEntry(entry, !encrypted);
     }
+    return exportData;
   }
 
   static async backupGetExport(encryption: Encryption, encrypted?: boolean) {
@@ -484,6 +465,9 @@ export class EntryStorage {
           if (decryptedSecret !== entry.secret && decryptedSecret !== null) {
             entry.secret = decryptedSecret;
             entry.encrypted = false;
+          } else {
+            delete _data[hash];
+            continue;
           }
         }
         // we need correct hash
@@ -493,7 +477,7 @@ export class EntryStorage {
         }
       }
     }
-    if (encryption.getEncryptionStatus()) {
+    if (encrypted && encryption.getEncryptionStatus()) {
       const keys = await BrowserStorage.getKeys();
       if (isOldKey(keys)) {
         Object.assign(_data, { key: keys });
@@ -510,6 +494,9 @@ export class EntryStorage {
     encryption: Encryption,
     data: { [hash: string]: RawOTPStorage }
   ) {
+    if ((await this.hasEncryptionKey()) && !encryption.getEncryptionStatus()) {
+      throw new Error("Cannot import entries while vault is locked.");
+    }
     let _data = await BrowserStorage.get();
     for (const hash of Object.keys(data)) {
       // never trust data import from user
@@ -596,12 +583,11 @@ export class EntryStorage {
 
       // not a valid / old hash
       if (
-        !/^[a-f0-9]{8}-?[a-f0-9]{4}-?4[a-f0-9]{3}-?[89ab][a-f0-9]{3}-?[a-f0-9]{12}$/.test(
-          hash
+        !/^[a-f0-9]{8}-?[a-f0-9]{4}-?4[a-f0-9]{3}-?[89ab][a-f0-9]{3}-?[a-f0-9]{12}$/i.test(
+          entryData.hash
         )
       ) {
         entryData.hash = crypto.randomUUID();
-        delete data[hash];
       }
 
       const entry = new OTPEntry(entryData, encryption);
@@ -745,32 +731,28 @@ export class EntryStorage {
 }
 
 export class ManagedStorage {
-  static get<T>(key: string): T | undefined;
-  static get<T>(key: string, defaultValue: T): T;
-  static get<T>(key: string, defaultValue?: T) {
-    const managedStoragePromise = new Promise(
-      (resolve: (result: T | undefined) => void) => {
-        if (chrome.storage.managed) {
-          chrome.storage.managed.get((data) => {
-            if (chrome.runtime.lastError) {
-              return resolve(defaultValue);
-            }
-            if (data) {
-              if (data[key]) {
-                return resolve(data[key]);
-              }
-            }
+  static get<T>(key: string): Promise<T | undefined>;
+  static get<T>(key: string, defaultValue: T): Promise<T>;
+  static get<T>(key: string, defaultValue?: T): Promise<T | undefined> {
+    const managedStoragePromise = new Promise<T | undefined>((resolve) => {
+      if (chrome.storage.managed) {
+        chrome.storage.managed.get((data) => {
+          if (chrome.runtime.lastError) {
             return resolve(defaultValue);
-          });
-        } else {
-          // no available in Safari
-          resolve(defaultValue);
-        }
+          }
+          if (data && data[key] !== undefined) {
+            return resolve(data[key]);
+          }
+          return resolve(defaultValue);
+        });
+      } else {
+        // no available in Safari
+        resolve(defaultValue);
       }
-    );
+    });
 
-    const timeoutPromise = new Promise((resolve) => {
-      setTimeout(() => resolve(defaultValue), 10);
+    const timeoutPromise = new Promise<T | undefined>((resolve) => {
+      setTimeout(() => resolve(defaultValue), 100);
     });
 
     return Promise.race([managedStoragePromise, timeoutPromise]);
