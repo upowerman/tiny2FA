@@ -342,7 +342,7 @@ export default defineUnlistedScript(() => {
           showNotification(message.kind, message.detail);
           break;
       }
-      return true;
+      return false;
     },
   );
 });
