@@ -186,15 +186,15 @@
     "description": "Remind Backup"
   },
   "capture_failed": {
-    "message": "Capture failed. Reload the page and try again, or import a QR image.",
+    "message": "Scan failed to start. Reload the page or import a QR image.",
     "description": "Capture Failed"
   },
   "capture_local_file_failed": {
-    "message": "QR scan isn't available on local file pages. Import a QR image instead.",
+    "message": "QR scan isn't available on local files. Import a QR image instead.",
     "description": "Import QR image backup instead of scan local image"
   },
   "capture_unsupported_page": {
-    "message": "QR scan isn't available on this page. Switch to a regular webpage or import a QR image.",
+    "message": "QR scan isn't available here. Switch to a webpage or import a QR image.",
     "description": "Cannot inject capture script on current tab"
   },
   "import_qr_action": {

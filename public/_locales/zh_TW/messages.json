@@ -186,15 +186,15 @@
     "description": "Remind Backup"
   },
   "capture_failed": {
-    "message": "網頁掃碼啟動失敗，請重新整理頁面後重試，或直接匯入二維碼圖片。",
+    "message": "掃碼啟動失敗，請重新整理網頁後重試或直接匯入圖片。",
     "description": "Capture Failed"
   },
   "capture_local_file_failed": {
-    "message": "本地檔案頁面暫不支援網頁掃碼，請直接匯入二維碼圖片。",
+    "message": "本地檔案頁不支援掃碼，請直接匯入二維碼圖片。",
     "description": "Import QR image backup instead of scan local image"
   },
   "capture_unsupported_page": {
-    "message": "目前頁面不支援網頁掃碼，請切換至一般網頁後重試，或直接匯入二維碼圖片。",
+    "message": "目前頁面不支援掃碼，請切換一般網頁或直接匯入圖片。",
     "description": "Cannot inject capture script on current tab"
   },
   "import_qr_action": {
