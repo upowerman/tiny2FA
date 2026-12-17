@@ -22,16 +22,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-        env:
-          PUPPETEER_SKIP_DOWNLOAD: "true"
 
       - name: TypeScript typecheck
         run: npx tsc --noEmit
 
       - name: Run unit tests
         run: xvfb-run --auto-servernum npm test
-        env:
-          PUPPETEER_EXEC_PATH: /usr/bin/google-chrome
 
       - name: Build Edge MV3 production bundle
         run: npm run edge
