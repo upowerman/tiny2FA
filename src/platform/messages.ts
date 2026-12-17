@@ -15,6 +15,7 @@ export type RuntimeMessage =
   | { action: "resetAutolock" }
   | { action: "setContentTab"; tabId: number }
   | { action: "updateContextMenu" }
+  | { action: "importComplete" }
   | { action: "stopImport" };
 
 export type ContentNotifyKind =

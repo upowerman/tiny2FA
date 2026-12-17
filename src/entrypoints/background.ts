@@ -214,9 +214,69 @@ async function handleRuntimeMessage(
       break;
     }
 
+    case "importComplete": {
+      if (!isExtensionPage) {
+        return;
+      }
+      await openTiny2faAfterImport(sender.tab?.id, sender.tab?.windowId);
+      break;
+    }
+
     default:
       break;
   }
+}
+
+async function openTiny2faPanel(): Promise<void> {
+  const isFirefox = navigator.userAgent.includes("Firefox");
+  await chrome.windows.create({
+    url: chrome.runtime.getURL("/popup.html?popup=true"),
+    type: (isFirefox
+      ? "detached_panel"
+      : "panel") as chrome.windows.createTypeEnum,
+    height: 560,
+    width: 360,
+    focused: true,
+  });
+}
+
+async function openTiny2faAfterImport(
+  importTabId?: number,
+  targetWindowId?: number,
+): Promise<void> {
+  const windowTabs =
+    targetWindowId !== undefined
+      ? await chrome.tabs.query({ windowId: targetWindowId })
+      : [];
+
+  if (importTabId !== undefined && windowTabs.length <= 1) {
+    // Keep browser alive by opening the Tiny2FA panel before closing the sole tab
+    await openTiny2faPanel();
+    await chrome.tabs.remove(importTabId).catch(() => {
+      // Tab may already be closed
+    });
+    return;
+  }
+
+  if (importTabId !== undefined) {
+    await chrome.tabs.remove(importTabId).catch(() => {
+      // Tab may already be closed
+    });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+  }
+
+  if (typeof chrome.action?.openPopup === "function") {
+    try {
+      await chrome.action.openPopup(
+        targetWindowId !== undefined ? { windowId: targetWindowId } : undefined,
+      );
+      return;
+    } catch {
+      // Fallback to panel window when openPopup is unavailable or blocked
+    }
+  }
+
+  await openTiny2faPanel();
 }
 
 async function handleCommand(command: string): Promise<void> {

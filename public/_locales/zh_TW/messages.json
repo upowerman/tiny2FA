@@ -234,7 +234,7 @@
     "description": "Import backup file."
   },
   "import_backup_qr": {
-    "message": "导入 QR 图片备份",
+    "message": "匯入 QR 圖片備份",
     "description": "Import qr image backup."
   },
   "import_qr_images": {
@@ -524,9 +524,79 @@
     "message": "未知的權限。您如果看到這個訊息，請回報程式異常。"
   },
   "phrase_wrong": {
-    "message": "Password incorrect"
+    "message": "密碼錯誤"
   },
   "activate_auto_filter": {
     "message": "Warning: Smart filter loosely matches the domain name to an account. Always verify that you are on the correct website before entering a code!"
+  },
+  "import_subtitle": {
+    "message": "支援 Tiny2FA v4 加密備份、明文 JSON、otpauth:// 連結以及 Google Authenticator 遷移二維碼圖片。"
+  },
+  "import_drop_file_title": {
+    "message": "選擇 .json 或 .txt 備份檔案"
+  },
+  "import_local_notice": {
+    "message": "所有資料僅在瀏覽器本地處理，絕不上傳"
+  },
+  "import_drop_qr_title": {
+    "message": "選擇一張或多張二維碼圖片"
+  },
+  "import_drop_qr_hint": {
+    "message": "支援標準 otpauth:// 與 Google Authenticator 遷移二維碼截圖"
+  },
+  "import_text_placeholder": {
+    "message": "otpauth://totp/...\notpauth-migration://offline?data=...\n或直接貼上 JSON 備份內容"
+  },
+  "import_decrypt_prompt": {
+    "message": "偵測到 Tiny2FA v4 加密備份，請輸入備份密碼以解密並匯入："
+  },
+  "import_decrypt_submit": {
+    "message": "解密並匯入"
+  },
+  "import_decrypting": {
+    "message": "正在解密..."
+  },
+  "import_importing": {
+    "message": "正在匯入..."
+  },
+  "import_unsupported_legacy": {
+    "message": "不支援舊版加密 JSON 備份，請先匯出為明文 JSON 或 otpauth:// 文字後再匯入。"
+  },
+  "import_success_title": {
+    "message": "已成功匯入 $COUNT$ 個帳號",
+    "placeholders": {
+      "count": { "content": "$1" }
+    }
+  },
+  "import_success_desc": {
+    "message": "帳號已安全儲存至本地保管庫，點擊下方按鈕即可查看驗證碼。"
+  },
+  "import_partial_title": {
+    "message": "已匯入 $OK$ 個帳號，$FAIL$ 個失敗",
+    "placeholders": {
+      "ok": { "content": "$1" },
+      "fail": { "content": "$2" }
+    }
+  },
+  "import_partial_desc": {
+    "message": "有效帳號已儲存至保管庫，部分內容解析失敗，請確認後重試。"
+  },
+  "import_open_tiny2fa": {
+    "message": "開啟 Tiny2FA"
+  },
+  "import_opening_tiny2fa": {
+    "message": "正在開啟 Tiny2FA..."
+  },
+  "import_more": {
+    "message": "繼續匯入"
+  },
+  "import_retry": {
+    "message": "返回重試"
+  },
+  "import_more_accounts": {
+    "message": "另 $COUNT$ 個帳號",
+    "placeholders": {
+      "count": { "content": "$1" }
+    }
   }
 }

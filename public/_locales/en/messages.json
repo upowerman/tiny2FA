@@ -527,6 +527,77 @@
     "message": "Password incorrect"
   },
   "activate_auto_filter": {
-    "message": "Warning: Smart filter loosely matches the domain name to an account. Always verify that you are on the correct website before entering a code!"
+    "message": "Warning: Smart filter loosely matches the domain name to an account. Always verify that you are on the correct website before entering a code!",
+    "description": "Smart filter warning"
+  },
+  "import_subtitle": {
+    "message": "Supports Tiny2FA v4 encrypted JSON, plain JSON, otpauth:// URIs, and Google Authenticator migration QR images."
+  },
+  "import_drop_file_title": {
+    "message": "Choose a .json or .txt backup file"
+  },
+  "import_local_notice": {
+    "message": "Processed 100% locally in your browser"
+  },
+  "import_drop_qr_title": {
+    "message": "Select one or more QR code images"
+  },
+  "import_drop_qr_hint": {
+    "message": "Supports standard otpauth:// and Google Authenticator migration screenshots"
+  },
+  "import_text_placeholder": {
+    "message": "otpauth://totp/...\notpauth-migration://offline?data=...\nOr paste JSON backup text"
+  },
+  "import_decrypt_prompt": {
+    "message": "This is an encrypted Tiny2FA v4 backup. Enter its password to decrypt and import:"
+  },
+  "import_decrypt_submit": {
+    "message": "Decrypt & Import"
+  },
+  "import_decrypting": {
+    "message": "Decrypting..."
+  },
+  "import_importing": {
+    "message": "Importing..."
+  },
+  "import_unsupported_legacy": {
+    "message": "Legacy encrypted JSON backups are not supported. Please export as plaintext JSON or otpauth:// lines first."
+  },
+  "import_success_title": {
+    "message": "Imported $COUNT$ account(s)",
+    "placeholders": {
+      "count": { "content": "$1" }
+    }
+  },
+  "import_success_desc": {
+    "message": "Saved safely to your local vault. Open Tiny2FA to view and copy your verification codes."
+  },
+  "import_partial_title": {
+    "message": "Imported $OK$ account(s), $FAIL$ failed",
+    "placeholders": {
+      "ok": { "content": "$1" },
+      "fail": { "content": "$2" }
+    }
+  },
+  "import_partial_desc": {
+    "message": "Valid accounts were saved to your vault. You can check the failed file/entries and try again."
+  },
+  "import_open_tiny2fa": {
+    "message": "Open Tiny2FA"
+  },
+  "import_opening_tiny2fa": {
+    "message": "Opening Tiny2FA..."
+  },
+  "import_more": {
+    "message": "Import More"
+  },
+  "import_retry": {
+    "message": "Try Again"
+  },
+  "import_more_accounts": {
+    "message": "+$COUNT$ more",
+    "placeholders": {
+      "count": { "content": "$1" }
+    }
   }
 }

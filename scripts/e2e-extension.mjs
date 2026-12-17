@@ -360,9 +360,10 @@ async function run() {
       `otpauth://totp/Cloudflare:ops@cf.dev?secret=JBSWY3DPEHPK3PXP&issuer=Cloudflare&digits=8\n${migrationUri}`,
     );
     await importPage.click("button.bg-slate-900");
-    await importPage.waitForSelector(
-      "text=Successfully imported 2 account(s).",
-    );
+    await importPage.waitForSelector('[data-testid="import-result-card"]');
+    await importPage.waitForSelector("text=Cloudflare (ops@cf.dev)");
+    await importPage.waitForSelector("text=测试服务 (migrated:user)");
+    await importPage.waitForSelector('[data-testid="btn-open-tiny2fa"]');
 
     // 8b. File import: Original Authenticator plain JSON
     await importPage.click('[data-testid="import-tab-file"]');
@@ -382,26 +383,25 @@ async function run() {
       }),
     );
     await importPage.setInputFiles('input[type="file"]', legacyPlainPath);
-    await importPage.waitForSelector(
-      "text=Successfully imported 1 account(s).",
-    );
+    await importPage.waitForSelector('[data-testid="import-result-card"]');
+    await importPage.waitForSelector("text=LegacyPlain (v8@example.com)");
+    await importPage.click('[data-testid="btn-import-more"]');
 
-    // 8c. File import: Tiny2FA v4 encrypted JSON (wrong password -> right password)
+    // 8c. File import: Tiny2FA v4 encrypted JSON (wrong password stays on page -> right password succeeds)
     await importPage.setInputFiles('input[type="file"]', encBackupPath);
     await importPage.waitForSelector('input[type="password"]');
     await importPage.fill('input[type="password"]', "WrongBackupPass");
     await importPage.click('form button[type="submit"]');
-    await importPage.waitForSelector("div.bg-rose-50", { timeout: 10_000 });
+    await importPage.waitForSelector('[data-testid="import-error-banner"]', {
+      timeout: 10_000,
+    });
     await importPage.fill('input[type="password"]', "Tiny2FA#2026");
     await importPage.click('form button[type="submit"]');
-    await importPage.waitForSelector(
-      "text=Successfully imported 2 account(s).",
-      {
-        timeout: 10_000,
-      },
-    );
+    await importPage.waitForSelector('[data-testid="import-result-card"]', {
+      timeout: 10_000,
+    });
 
-    // 8d. QR image import: Real QR GIF decoded via jsQR
+    // 8d. QR image import: Real QR GIF decoded via jsQR, then click "Open Tiny2FA" closes import.html & opens Tiny2FA
     await importPage.click('[data-testid="import-tab-qr"]');
     const qrFilePath = path.join(userDataDir, "qr-sample.gif");
     fs.writeFileSync(
@@ -411,10 +411,22 @@ async function run() {
       ),
     );
     await importPage.setInputFiles('input[type="file"]', qrFilePath);
-    await importPage.waitForSelector(
-      "text=Successfully imported 1 account(s).",
-    );
-    await importPage.close();
+    await importPage.waitForSelector('[data-testid="import-result-card"]');
+    await importPage.waitForSelector("text=QrPhoto (demo@img.test)");
+
+    const importClosedPromise = importPage.waitForEvent("close", {
+      timeout: 10_000,
+    });
+    const openedPagePromise = context
+      .waitForEvent("page", { timeout: 10_000 })
+      .catch(() => null);
+    await importPage.click('[data-testid="btn-open-tiny2fa"]');
+    await importClosedPromise;
+    const openedTiny2fa = await openedPagePromise;
+    if (openedTiny2fa) {
+      await openedTiny2fa.waitForSelector("text=QrPhoto", { timeout: 10_000 });
+      await openedTiny2fa.close();
+    }
 
     // Reload popup and verify all imported accounts decrypted & live
     await popup.goto(extUrl("popup.html"));

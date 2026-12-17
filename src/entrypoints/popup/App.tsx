@@ -20,24 +20,8 @@ import { SettingsView } from "../../ui/components/SettingsView";
 import { Toast } from "../../ui/components/Toast";
 import { UnlockView } from "../../ui/components/UnlockView";
 import { triggerTabQrCapture } from "../../ui/lib/qrCapture";
+import { useThemeSync } from "../../ui/lib/useThemeSync";
 import { type PopupView, useVaultStore } from "../../ui/store/useVaultStore";
-
-function useThemeSync(theme: string) {
-  useEffect(() => {
-    const root = document.documentElement;
-    const apply = () => {
-      const prefersDark = window.matchMedia(
-        "(prefers-color-scheme: dark)",
-      ).matches;
-      const isDark = theme === "dark" || (theme === "system" && prefersDark);
-      root.classList.toggle("dark", isDark);
-    };
-    apply();
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
-  }, [theme]);
-}
 
 function getViewTitle(view: PopupView): string {
   switch (view) {

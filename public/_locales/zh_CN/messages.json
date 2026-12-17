@@ -524,9 +524,79 @@
     "message": "未知权限。如果您看到此消息，请发送错误报告。"
   },
   "phrase_wrong": {
-    "message": "Password incorrect"
+    "message": "密码错误"
   },
   "activate_auto_filter": {
     "message": "Warning: Smart filter loosely matches the domain name to an account. Always verify that you are on the correct website before entering a code!"
+  },
+  "import_subtitle": {
+    "message": "支持 Tiny2FA v4 加密备份、明文 JSON、otpauth:// 链接以及 Google Authenticator 迁移二维码图片。"
+  },
+  "import_drop_file_title": {
+    "message": "选择 .json 或 .txt 备份文件"
+  },
+  "import_local_notice": {
+    "message": "所有数据仅在浏览器本地处理，绝不上传"
+  },
+  "import_drop_qr_title": {
+    "message": "选择一张或多张二维码图片"
+  },
+  "import_drop_qr_hint": {
+    "message": "支持标准 otpauth:// 与 Google Authenticator 迁移二维码截图"
+  },
+  "import_text_placeholder": {
+    "message": "otpauth://totp/...\notpauth-migration://offline?data=...\n或直接粘贴 JSON 备份内容"
+  },
+  "import_decrypt_prompt": {
+    "message": "检测到 Tiny2FA v4 加密备份，请输入备份密码以解密并导入："
+  },
+  "import_decrypt_submit": {
+    "message": "解密并导入"
+  },
+  "import_decrypting": {
+    "message": "正在解密..."
+  },
+  "import_importing": {
+    "message": "正在导入..."
+  },
+  "import_unsupported_legacy": {
+    "message": "不支持旧版加密 JSON 备份，请先导出为明文 JSON 或 otpauth:// 文本后再导入。"
+  },
+  "import_success_title": {
+    "message": "已成功导入 $COUNT$ 个账号",
+    "placeholders": {
+      "count": { "content": "$1" }
+    }
+  },
+  "import_success_desc": {
+    "message": "账号已安全保存至本地保管库，点击下方按钮即可查看验证码。"
+  },
+  "import_partial_title": {
+    "message": "已导入 $OK$ 个账号，$FAIL$ 个失败",
+    "placeholders": {
+      "ok": { "content": "$1" },
+      "fail": { "content": "$2" }
+    }
+  },
+  "import_partial_desc": {
+    "message": "有效账号已保存至保管库，部分内容解析失败，请核对后重试。"
+  },
+  "import_open_tiny2fa": {
+    "message": "打开 Tiny2FA"
+  },
+  "import_opening_tiny2fa": {
+    "message": "正在打开 Tiny2FA..."
+  },
+  "import_more": {
+    "message": "继续导入"
+  },
+  "import_retry": {
+    "message": "返回重试"
+  },
+  "import_more_accounts": {
+    "message": "另 $COUNT$ 个账号",
+    "placeholders": {
+      "count": { "content": "$1" }
+    }
   }
 }

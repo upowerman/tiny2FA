@@ -1,5 +1,15 @@
 import jsQR from "jsqr";
-import { FileJson, ImageUp, Lock, TextQuote } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  ExternalLink,
+  FileJson,
+  ImageUp,
+  Lock,
+  RotateCcw,
+  TextQuote,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   decryptV4Backup,
@@ -12,13 +22,24 @@ import type {
   VaultSessionKey,
 } from "../../core/types";
 import { t } from "../../platform/i18n";
+import { sendRuntimeMessage } from "../../platform/messages";
 import {
   getSessionKey,
+  getSettings,
   hasVaultKey,
   importAccountsIntoVault,
 } from "../../platform/storage";
+import { useThemeSync } from "../../ui/lib/useThemeSync";
 
 type ImportTab = "file" | "qr" | "text";
+
+interface ImportResultState {
+  kind: "success" | "partial";
+  accounts: OtpAccount[];
+  failedCount: number;
+}
+
+const MAX_PREVIEW_ACCOUNTS = 6;
 
 async function decodeQrImageFile(file: File): Promise<string | null> {
   return new Promise((resolve) => {
@@ -55,6 +76,15 @@ async function decodeQrImageFile(file: File): Promise<string | null> {
   });
 }
 
+function formatAccountLabel(acc: OtpAccount): string {
+  const issuer = acc.issuer.split("::")[0]?.trim();
+  const account = acc.account.trim();
+  if (issuer && account) {
+    return `${issuer} (${account})`;
+  }
+  return issuer || account || "Account";
+}
+
 export function ImportApp() {
   const initialTab = (() => {
     const param = new URLSearchParams(window.location.search).get("tab");
@@ -64,6 +94,7 @@ export function ImportApp() {
     return "file";
   })();
 
+  const [theme, setTheme] = useState("system");
   const [tab, setTab] = useState<ImportTab>(initialTab);
   const [locked, setLocked] = useState(false);
   const [sessionKey, setSessionKey] = useState<VaultSessionKey | null>(null);
@@ -73,16 +104,24 @@ export function ImportApp() {
   const [pendingV4Payload, setPendingV4Payload] =
     useState<EncryptedBackupPayload | null>(null);
   const [backupPassword, setBackupPassword] = useState("");
-  const [status, setStatus] = useState<{
-    kind: "ok" | "err";
-    text: string;
-  } | null>(null);
+  const [importResult, setImportResult] = useState<ImportResultState | null>(
+    null,
+  );
+  const [errorText, setErrorText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [openingTiny2fa, setOpeningTiny2fa] = useState(false);
+
+  useThemeSync(theme);
 
   useEffect(() => {
     document.title = `${t("import_backup", "Import")} — Tiny2FA`;
     void (async () => {
-      const [hasKey, key] = await Promise.all([hasVaultKey(), getSessionKey()]);
+      const [hasKey, key, settings] = await Promise.all([
+        hasVaultKey(),
+        getSessionKey(),
+        getSettings(),
+      ]);
+      setTheme(settings.theme);
       setSessionKey(key);
       setLocked(hasKey && !key);
       setReady(true);
@@ -103,11 +142,12 @@ export function ImportApp() {
     failedCount: number,
   ) => {
     await importAccountsIntoVault(accounts, sessionKey);
-    const msg =
-      failedCount > 0
-        ? `Imported ${accounts.length} account(s), ${failedCount} failed.`
-        : `Successfully imported ${accounts.length} account(s).`;
-    setStatus({ kind: "ok", text: msg });
+    setImportResult({
+      kind: failedCount > 0 ? "partial" : "success",
+      accounts,
+      failedCount,
+    });
+    setErrorText(null);
     setPendingV4Payload(null);
     setBackupPassword("");
     setTextInput("");
@@ -115,7 +155,8 @@ export function ImportApp() {
 
   const handleRawBackupText = async (raw: string) => {
     setBusy(true);
-    setStatus(null);
+    setErrorText(null);
+    setImportResult(null);
     try {
       const parsed = await parseBackupInput(raw);
       if (parsed.kind === "needs_password") {
@@ -125,17 +166,17 @@ export function ImportApp() {
       if (parsed.kind === "error") {
         const message =
           parsed.reason === "unsupported_legacy_encrypted"
-            ? "Legacy encrypted JSON backups are not supported. Please export as plaintext JSON or otpauth:// lines first."
+            ? t(
+                "import_unsupported_legacy",
+                "Legacy encrypted JSON backups are not supported. Please export as plaintext JSON or otpauth:// lines first.",
+              )
             : t("migration_fail", "Import failed: unrecognized format.");
-        setStatus({ kind: "err", text: message });
+        setErrorText(message);
         return;
       }
       await commitImportedAccounts(parsed.accounts, parsed.failedCount);
     } catch (err) {
-      setStatus({
-        kind: "err",
-        text: err instanceof Error ? err.message : "Import failed.",
-      });
+      setErrorText(err instanceof Error ? err.message : "Import failed.");
     } finally {
       setBusy(false);
     }
@@ -144,7 +185,8 @@ export function ImportApp() {
   const switchTab = (nextTab: ImportTab) => {
     setTab(nextTab);
     setPendingV4Payload(null);
-    setStatus(null);
+    setImportResult(null);
+    setErrorText(null);
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -167,7 +209,8 @@ export function ImportApp() {
       return;
     }
     setBusy(true);
-    setStatus(null);
+    setErrorText(null);
+    setImportResult(null);
     try {
       const decodedUris: string[] = [];
       let imageFailCount = 0;
@@ -182,10 +225,7 @@ export function ImportApp() {
       input.value = "";
       const result = parseOtpAuthLines(decodedUris.join("\n"));
       if (result.accounts.length === 0) {
-        setStatus({
-          kind: "err",
-          text: t("errorqr", "No valid OTP QR codes found."),
-        });
+        setErrorText(t("errorqr", "No valid OTP QR codes found."));
         return;
       }
       await commitImportedAccounts(
@@ -193,10 +233,7 @@ export function ImportApp() {
         result.failedCount + imageFailCount,
       );
     } catch (err) {
-      setStatus({
-        kind: "err",
-        text: err instanceof Error ? err.message : "Import failed.",
-      });
+      setErrorText(err instanceof Error ? err.message : "Import failed.");
     } finally {
       input.value = "";
       setBusy(false);
@@ -209,14 +246,11 @@ export function ImportApp() {
       return;
     }
     setBusy(true);
-    setStatus(null);
+    setErrorText(null);
     try {
       const res = await decryptV4Backup(pendingV4Payload, backupPassword);
       if (res.kind !== "accounts") {
-        setStatus({
-          kind: "err",
-          text: t("phrase_wrong", "Wrong backup password."),
-        });
+        setErrorText(t("phrase_wrong", "Wrong backup password."));
         return;
       }
       await commitImportedAccounts(res.accounts, res.failedCount);
@@ -224,6 +258,24 @@ export function ImportApp() {
       setBusy(false);
     }
   };
+
+  const handleOpenTiny2fa = async () => {
+    if (openingTiny2fa) {
+      return;
+    }
+    setOpeningTiny2fa(true);
+    const res = await sendRuntimeMessage({ action: "importComplete" });
+    if (!res.ok) {
+      setOpeningTiny2fa(false);
+    }
+  };
+
+  const previewAccounts = importResult
+    ? importResult.accounts.slice(0, MAX_PREVIEW_ACCOUNTS)
+    : [];
+  const hiddenAccountCount = importResult
+    ? Math.max(0, importResult.accounts.length - previewAccounts.length)
+    : 0;
 
   return (
     <div className="mx-auto max-w-xl p-6">
@@ -238,8 +290,10 @@ export function ImportApp() {
             {t("import_backup", "Import Backup")} — Tiny2FA
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Supports Tiny2FA v4 encrypted JSON, Authenticator plain JSON,
-            otpauth:// URIs, and Google Authenticator migration QR images.
+            {t(
+              "import_subtitle",
+              "Supports Tiny2FA v4 encrypted JSON, plain JSON, otpauth:// URIs, and Google Authenticator migration QR images.",
+            )}
           </p>
         </div>
       </div>
@@ -298,11 +352,150 @@ export function ImportApp() {
             </button>
           </div>
 
-          {pendingV4Payload ? (
+          {importResult ? (
+            <div
+              data-testid="import-result-card"
+              className={`rounded-xl border p-5 ${
+                importResult.kind === "success"
+                  ? "border-emerald-200/90 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30"
+                  : "border-amber-200/90 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/30"
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                    importResult.kind === "success"
+                      ? "bg-emerald-100 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-300"
+                      : "bg-amber-100 text-amber-600 dark:bg-amber-900/60 dark:text-amber-300"
+                  }`}
+                >
+                  {importResult.kind === "success" ? (
+                    <CheckCircle2 className="h-5 w-5" />
+                  ) : (
+                    <AlertTriangle className="h-5 w-5" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    {importResult.kind === "success"
+                      ? t(
+                          "import_success_title",
+                          `Imported ${importResult.accounts.length} account(s)`,
+                          String(importResult.accounts.length),
+                        )
+                      : t(
+                          "import_partial_title",
+                          `Imported ${importResult.accounts.length} account(s), ${importResult.failedCount} failed`,
+                          [
+                            String(importResult.accounts.length),
+                            String(importResult.failedCount),
+                          ],
+                        )}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    {importResult.kind === "success"
+                      ? t(
+                          "import_success_desc",
+                          "Saved safely to your local vault. Open Tiny2FA to view and copy your verification codes.",
+                        )
+                      : t(
+                          "import_partial_desc",
+                          "Valid accounts were saved to your vault. You can check the failed file/entries and try again.",
+                        )}
+                  </p>
+
+                  {previewAccounts.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {previewAccounts.map((acc) => (
+                        <span
+                          key={acc.id}
+                          className="inline-flex max-w-full items-center truncate rounded-lg border border-slate-200/80 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                        >
+                          {formatAccountLabel(acc)}
+                        </span>
+                      ))}
+                      {hiddenAccountCount > 0 && (
+                        <span className="inline-flex items-center rounded-lg border border-slate-200/80 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+                          {t(
+                            "import_more_accounts",
+                            `+${hiddenAccountCount} more`,
+                            String(hiddenAccountCount),
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    {importResult.kind === "success" ? (
+                      <>
+                        <button
+                          type="button"
+                          data-testid="btn-open-tiny2fa"
+                          disabled={openingTiny2fa}
+                          onClick={() => void handleOpenTiny2fa()}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-60 dark:bg-sky-600 dark:hover:bg-sky-500"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          <span>
+                            {openingTiny2fa
+                              ? t(
+                                  "import_opening_tiny2fa",
+                                  "Opening Tiny2FA...",
+                                )
+                              : t("import_open_tiny2fa", "Open Tiny2FA")}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="btn-import-more"
+                          onClick={() => setImportResult(null)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                          <span>{t("import_more", "Import More")}</span>
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          data-testid="btn-import-more"
+                          onClick={() => setImportResult(null)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-amber-700"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>{t("import_retry", "Try Again")}</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="btn-open-tiny2fa"
+                          disabled={openingTiny2fa}
+                          onClick={() => void handleOpenTiny2fa()}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          <span>
+                            {openingTiny2fa
+                              ? t(
+                                  "import_opening_tiny2fa",
+                                  "Opening Tiny2FA...",
+                                )
+                              : t("import_open_tiny2fa", "Open Tiny2FA")}
+                          </span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : pendingV4Payload ? (
             <form onSubmit={handleDecryptPending} className="space-y-3 pt-2">
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                This is an encrypted Tiny2FA v4 backup. Enter its password to
-                decrypt and import:
+                {t(
+                  "import_decrypt_prompt",
+                  "This is an encrypted Tiny2FA v4 backup. Enter its password to decrypt and import:",
+                )}
               </p>
               <input
                 type="password"
@@ -317,14 +510,19 @@ export function ImportApp() {
                   disabled={busy || !backupPassword}
                   className="flex-1 rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-sky-600"
                 >
-                  {busy ? "Decrypting..." : t("ok", "Decrypt & Import")}
+                  {busy
+                    ? t("import_decrypting", "Decrypting...")
+                    : t("import_decrypt_submit", "Decrypt & Import")}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPendingV4Payload(null)}
+                  onClick={() => {
+                    setPendingV4Payload(null);
+                    setErrorText(null);
+                  }}
                   className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300"
                 >
-                  Cancel
+                  {t("no", "Cancel")}
                 </button>
               </div>
             </form>
@@ -332,10 +530,16 @@ export function ImportApp() {
             <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 p-8 text-center transition hover:border-sky-400 dark:border-slate-700">
               <FileJson className="mb-2 h-8 w-8 text-sky-500" />
               <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                Choose `.json` or `.txt` backup file
+                {t(
+                  "import_drop_file_title",
+                  "Choose a .json or .txt backup file",
+                )}
               </span>
               <span className="mt-1 text-xs text-slate-400">
-                Processed 100% locally in your browser
+                {t(
+                  "import_local_notice",
+                  "Processed 100% locally in your browser",
+                )}
               </span>
               <input
                 type="file"
@@ -349,11 +553,13 @@ export function ImportApp() {
             <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 p-8 text-center transition hover:border-sky-400 dark:border-slate-700">
               <ImageUp className="mb-2 h-8 w-8 text-sky-500" />
               <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                Select one or more QR code images
+                {t("import_drop_qr_title", "Select one or more QR code images")}
               </span>
               <span className="mt-1 text-xs text-slate-400">
-                Supports standard `otpauth://` and Google Authenticator
-                `otpauth-migration://` screenshots
+                {t(
+                  "import_drop_qr_hint",
+                  "Supports standard otpauth:// and Google Authenticator migration screenshots",
+                )}
               </span>
               <input
                 type="file"
@@ -371,9 +577,10 @@ export function ImportApp() {
                 spellCheck={false}
                 value={textInput}
                 onChange={(e) => setTextInput(e.target.value)}
-                placeholder={
-                  "otpauth://totp/...\notpauth-migration://offline?data=...\nOr paste JSON backup text"
-                }
+                placeholder={t(
+                  "import_text_placeholder",
+                  "otpauth://totp/...\notpauth-migration://offline?data=...\nOr paste JSON backup text",
+                )}
                 className="code-font w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800"
               />
               <button
@@ -382,20 +589,20 @@ export function ImportApp() {
                 onClick={() => void handleRawBackupText(textInput)}
                 className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-sky-600 dark:hover:bg-sky-500"
               >
-                {busy ? "Importing..." : t("import_backup_code", "Import")}
+                {busy
+                  ? t("import_importing", "Importing...")
+                  : t("import_backup_code", "Import")}
               </button>
             </div>
           )}
 
-          {status && (
+          {errorText && (
             <div
-              className={`rounded-xl px-3.5 py-2.5 text-xs font-medium ${
-                status.kind === "ok"
-                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                  : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"
-              }`}
+              data-testid="import-error-banner"
+              className="flex items-start gap-2 rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"
             >
-              {status.text}
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{errorText}</span>
             </div>
           )}
         </div>
