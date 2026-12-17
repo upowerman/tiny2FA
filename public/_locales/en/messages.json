@@ -676,5 +676,8 @@
   },
   "cancel": {
     "message": "Cancel"
+  },
+  "unlock": {
+    "message": "Unlock"
   }
 }

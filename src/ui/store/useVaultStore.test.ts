@@ -208,10 +208,16 @@ describe("ui/store/useVaultStore (end-to-end state flows)", () => {
     expect(setRes.ok).toBe(true);
     expect(useVaultStore.getState().vaultKey).not.toBeNull();
 
+    useVaultStore.getState().showToast("Copied", "success");
+    useVaultStore.getState().setEditMode(true);
+    useVaultStore.getState().openQrModal("otpauth://totp/x", "Cloudflare");
     await useVaultStore.getState().lockVault();
     expect(useVaultStore.getState().locked).toBe(true);
     expect(useVaultStore.getState().view).toBe("unlock");
     expect(useVaultStore.getState().accounts).toHaveLength(0);
+    expect(useVaultStore.getState().toast).toBeNull();
+    expect(useVaultStore.getState().editMode).toBe(false);
+    expect(useVaultStore.getState().qrModalUri).toBeNull();
 
     expect(await useVaultStore.getState().unlock("wrong")).toBe(false);
     expect(await useVaultStore.getState().unlock("Vault@2026")).toBe(true);

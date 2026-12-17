@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { t } from "../../platform/i18n";
+import { useStoredThemeSync } from "../../ui/lib/useThemeSync";
 
 interface PermissionEntry {
   id: string;
@@ -47,6 +48,7 @@ const KNOWN_PERMISSIONS: Record<
 };
 
 export function PermissionsApp() {
+  useStoredThemeSync();
   const [items, setItems] = useState<PermissionEntry[]>([]);
 
   const loadPermissions = useCallback(async () => {

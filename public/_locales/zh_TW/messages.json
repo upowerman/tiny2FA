@@ -675,5 +675,8 @@
   },
   "cancel": {
     "message": "取消"
+  },
+  "unlock": {
+    "message": "解鎖"
   }
 }

@@ -247,12 +247,20 @@ export const useVaultStore = create<VaultStoreState>((set, get) => ({
   },
 
   lockVault: async () => {
+    if (toastTimer !== undefined) {
+      window.clearTimeout(toastTimer);
+      toastTimer = undefined;
+    }
     await sendRuntimeMessage({ action: "lock" });
     set({
       locked: true,
       sessionKey: null,
       accounts: [],
       codes: {},
+      editMode: false,
+      qrModalUri: null,
+      qrModalLabel: "",
+      toast: null,
       view: "unlock",
     });
   },

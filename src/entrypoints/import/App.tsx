@@ -25,11 +25,10 @@ import { t } from "../../platform/i18n";
 import { sendRuntimeMessage } from "../../platform/messages";
 import {
   getSessionKey,
-  getSettings,
   hasVaultKey,
   importAccountsIntoVault,
 } from "../../platform/storage";
-import { useThemeSync } from "../../ui/lib/useThemeSync";
+import { useStoredThemeSync } from "../../ui/lib/useThemeSync";
 
 type ImportTab = "file" | "qr" | "text";
 
@@ -94,7 +93,6 @@ export function ImportApp() {
     return "file";
   })();
 
-  const [theme, setTheme] = useState("system");
   const [tab, setTab] = useState<ImportTab>(initialTab);
   const [locked, setLocked] = useState(false);
   const [sessionKey, setSessionKey] = useState<VaultSessionKey | null>(null);
@@ -111,17 +109,12 @@ export function ImportApp() {
   const [busy, setBusy] = useState(false);
   const [openingTiny2fa, setOpeningTiny2fa] = useState(false);
 
-  useThemeSync(theme);
+  useStoredThemeSync();
 
   useEffect(() => {
     document.title = `${t("import_backup", "Import")} — Tiny2FA`;
     void (async () => {
-      const [hasKey, key, settings] = await Promise.all([
-        hasVaultKey(),
-        getSessionKey(),
-        getSettings(),
-      ]);
-      setTheme(settings.theme);
+      const [hasKey, key] = await Promise.all([hasVaultKey(), getSessionKey()]);
       setSessionKey(key);
       setLocked(hasKey && !key);
       setReady(true);

@@ -34,7 +34,7 @@ function getViewTitle(view: PopupView): string {
     case "backup":
       return t("backup", "Backup & Export");
     default:
-      return t("extName", "Tiny2FA");
+      return t("extShortName", "Tiny2FA");
   }
 }
 

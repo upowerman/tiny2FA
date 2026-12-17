@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { getSettings } from "../../platform/storage";
 
 /**
  * Syncs Tailwind's `.dark` root class with user theme preference and OS dark mode.
@@ -18,4 +19,15 @@ export function useThemeSync(theme: string): void {
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
   }, [theme]);
+}
+
+/**
+ * Loads persisted theme preference and syncs `.dark` class on standalone extension pages.
+ */
+export function useStoredThemeSync(): void {
+  const [theme, setTheme] = useState("system");
+  useEffect(() => {
+    void getSettings().then((settings) => setTheme(settings.theme));
+  }, []);
+  useThemeSync(theme);
 }

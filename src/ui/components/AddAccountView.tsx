@@ -1,5 +1,5 @@
 import { FileUp, ImageUp, KeyRound, ScanLine } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { inferOtpTypeFromSecret, isValidSecret } from "../../core/otp";
 import type { OtpAlgorithm, OtpType } from "../../core/types";
 import { t } from "../../platform/i18n";
@@ -19,6 +19,11 @@ export function AddAccountView() {
   const [period, setPeriod] = useState(30);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const issuerRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    issuerRef.current?.focus();
+  }, []);
 
   const handleScanQr = async () => {
     await triggerTabQrCapture(showToast);
@@ -102,6 +107,7 @@ export function AddAccountView() {
             {t("issuer", "Issuer")}
           </span>
           <input
+            ref={issuerRef}
             type="text"
             value={issuer}
             onChange={(e) => setIssuer(e.target.value)}

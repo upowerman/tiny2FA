@@ -1,7 +1,9 @@
 import { ExternalLink, Shield } from "lucide-react";
 import { t } from "../../platform/i18n";
+import { useStoredThemeSync } from "../../ui/lib/useThemeSync";
 
 export function OptionsApp() {
+  useStoredThemeSync();
   const version = chrome.runtime.getManifest()?.version || "2.0.0";
 
   return (

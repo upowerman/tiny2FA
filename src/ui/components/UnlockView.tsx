@@ -69,7 +69,7 @@ export function UnlockView() {
           disabled={submitting || !password}
           className="w-full rounded-xl bg-slate-900 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-sky-600 dark:hover:bg-sky-500"
         >
-          {submitting ? "..." : t("ok", "Unlock")}
+          {submitting ? "..." : t("unlock", "Unlock")}
         </button>
       </form>
     </div>
