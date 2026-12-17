@@ -53,7 +53,10 @@ export default defineUnlistedScript(() => {
 
     const hint = document.createElement("div");
     hint.id = HINT_ID;
-    hint.textContent = "Drag across a QR code · Press Esc to cancel";
+    hint.textContent = t(
+      "capture_overlay_hint",
+      "Drag across a QR code · Press Esc to cancel",
+    );
     Object.assign(hint.style, {
       position: "fixed",
       top: "20px",

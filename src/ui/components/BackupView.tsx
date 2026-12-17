@@ -123,7 +123,12 @@ export function BackupView() {
               onClick={handleExportPlainJson}
               className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 py-1.5 text-[11px] font-medium text-slate-500 transition hover:border-slate-300 hover:text-slate-700 disabled:opacity-40 dark:border-slate-800 dark:text-slate-400"
             >
-              <span>Download Compatible JSON (.json)</span>
+              <span>
+                {t(
+                  "download_compatible_json",
+                  "Download Compatible JSON (.json)",
+                )}
+              </span>
             </button>
           )}
         </div>

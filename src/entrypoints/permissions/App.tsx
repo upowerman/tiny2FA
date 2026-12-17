@@ -89,7 +89,10 @@ export function PermissionsApp() {
             {t("permissions", "Permissions")} — Tiny2FA
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Tiny2FA requests minimal permissions and zero host permissions.
+            {t(
+              "permissions_subtitle",
+              "Tiny2FA requests minimal permissions and zero host permissions.",
+            )}
           </p>
         </div>
       </div>
@@ -118,7 +121,7 @@ export function PermissionsApp() {
               </button>
             ) : (
               <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                Required
+                {t("permission_badge_required", "Required")}
               </span>
             )}
           </div>

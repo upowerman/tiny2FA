@@ -126,7 +126,7 @@ export function SecurityView() {
             disabled={busy || !newPhrase}
             className="flex-1 rounded-lg bg-slate-900 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-sky-600 dark:hover:bg-sky-500"
           >
-            {busy ? "..." : t("ok", "Save")}
+            {busy ? "..." : t("save", "Save")}
           </button>
           {vaultKey && !enforcePassword && (
             <button

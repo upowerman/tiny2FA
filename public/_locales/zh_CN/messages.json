@@ -12,11 +12,11 @@
     "description": "Extension Description."
   },
   "added": {
-    "message": "已添加。",
+    "message": " 已添加",
     "description": "Added Account."
   },
   "errorqr": {
-    "message": "无法识别的QR码。",
+    "message": "无法识别二维码。",
     "description": "QR Error."
   },
   "errorsecret": {
@@ -28,7 +28,7 @@
     "description": "Add account."
   },
   "add_qr": {
-    "message": "扫描QR码",
+    "message": "扫描二维码",
     "description": "Scan QR Code."
   },
   "add_secret": {
@@ -36,11 +36,11 @@
     "description": "Manual Entry."
   },
   "migration_fail": {
-    "message": "导入失败。 如果您要从Google Authenticator迁移数据，请从Google Authenticator重新导出数据，然后重试。",
+    "message": "导入失败，请检查格式或重新导出后再试。",
     "description": "Import migration data failed."
   },
   "migration_partly_fail": {
-    "message": "某些帐户数据未成功导入。",
+    "message": "部分账号导入失败。",
     "description": "Some migration data is broken."
   },
   "close": {
@@ -76,11 +76,11 @@
     "description": "Secret."
   },
   "updateSuccess": {
-    "message": "成功。",
+    "message": "已完成",
     "description": "Update Success."
   },
   "updateFailure": {
-    "message": "失败。",
+    "message": "操作失败",
     "description": "Update Failure."
   },
   "about": {
@@ -112,7 +112,7 @@
     "description": "Confirm Passphrase."
   },
   "confirm_delete": {
-    "message": "您确定要删除此密钥吗？该操作无法撤销。",
+    "message": "删除",
     "description": "Remove entry confirmation"
   },
   "confirm_delete_all": {
@@ -126,7 +126,7 @@
     "message": "这将删除所有数据并完全重置身份验证器。 任何已删除的数据都无法恢复！在重置身份验证器之前您应保存备份。"
   },
   "security_warning": {
-    "message": "您的账户数据将使用此密码进行加密。如果您忘记了密码没有人能够提供帮助。",
+    "message": "使用 PBKDF2-SHA256（60 万次迭代）+ AES-256-GCM 本地加密。密码遗忘后数据无法恢复，请牢记。",
     "description": "Passphrase Warning."
   },
   "update": {
@@ -134,7 +134,7 @@
     "description": "Update."
   },
   "phrase_incorrect": {
-    "message": "部分账户与密码不匹配，您无法添加新账户或者更改密码。请提供正确的密码后重试。",
+    "message": "保管库已锁定，请先解锁 Tiny2FA。",
     "description": "Passphrase Incorrect."
   },
   "phrase_incorrect_export": {
@@ -142,7 +142,7 @@
     "description": "Skip Unable-decripted Data."
   },
   "phrase_not_match": {
-    "message": "密码不匹配。",
+    "message": "两次输入的密码不一致。",
     "description": "Passphrase Not Match."
   },
   "encrypted": {
@@ -166,7 +166,7 @@
     "description": "Source Code."
   },
   "passphrase_info": {
-    "message": "输入密码以解码账户数据。",
+    "message": "输入主密码以解锁",
     "description": "Passphrase Info"
   },
   "sync_clock": {
@@ -202,15 +202,15 @@
     "description": "Quick action button to import QR image"
   },
   "based_on_time": {
-    "message": "基于时间",
+    "message": "基于时间 (TOTP)",
     "description": "Time Based"
   },
   "based_on_counter": {
-    "message": "基于计数器",
+    "message": "基于计数器 (HOTP)",
     "description": "Counter Based"
   },
   "resize_popup_page": {
-    "message": "偏好",
+    "message": "偏好设置",
     "description": "Popup Page Settings"
   },
   "scale": {
@@ -218,11 +218,11 @@
     "description": "Scale"
   },
   "export_info": {
-    "message": "警告：所有备份均未加密。想要将账号添加至其他应用？请点击账号右上角隐藏的图标。",
+    "message": "未设置主密码时，导出的备份将包含明文密钥，请妥善保管。",
     "description": "Export menu info text"
   },
   "download_backup": {
-    "message": "下载备份文件",
+    "message": "下载备份",
     "description": "Download backup file."
   },
   "import_backup": {
@@ -230,11 +230,11 @@
     "description": "Import backup."
   },
   "import_backup_file": {
-    "message": "导入备份文件",
+    "message": "备份文件",
     "description": "Import backup file."
   },
   "import_backup_qr": {
-    "message": "导入 QR 图片备份",
+    "message": "二维码图片",
     "description": "Import qr image backup."
   },
   "import_qr_images": {
@@ -242,7 +242,7 @@
     "description": "Import qr images. Shown as add account method."
   },
   "import_backup_code": {
-    "message": "导入备份文本",
+    "message": "文本 / 链接",
     "description": "Import backup code."
   },
   "import_otp_urls": {
@@ -258,7 +258,7 @@
     "description": "You can select multiple image files to import backup in batches."
   },
   "show_all_entries": {
-    "message": "显示全部条目",
+    "message": "显示全部账号",
     "description": "Show all entries."
   },
   "dropbox_risk": {
@@ -266,7 +266,7 @@
     "description": "Backup risk warning."
   },
   "import_error_password": {
-    "message": "您必须提供正确的密码才能导入备份。",
+    "message": "保管库已锁定。请先在扩展弹窗中解锁 Tiny2FA，再刷新此页面。",
     "description": "Error password warning when import backups."
   },
   "local_passphrase_warning": {
@@ -286,7 +286,7 @@
     "description": "Search"
   },
   "popout": {
-    "message": "独立窗口模式",
+    "message": "独立窗口",
     "description": "Make window turn into persistent popup"
   },
   "lock": {
@@ -302,7 +302,7 @@
     "description": "Manual backup"
   },
   "use_autofill": {
-    "message": "启用自动填充",
+    "message": "点击自动填充",
     "description": "Use Autofill"
   },
   "use_high_contrast": {
@@ -326,7 +326,7 @@
     "description": "Simple theme"
   },
   "theme_compact": {
-    "message": "精简视图",
+    "message": "紧凑",
     "description": "Compact theme"
   },
   "theme_high_contrast": {
@@ -342,7 +342,7 @@
     "description": "3rd party backup info"
   },
   "browser_sync": {
-    "message": "浏览器数据同步",
+    "message": "浏览器同步",
     "description": "Storage location"
   },
   "sign_in": {
@@ -386,16 +386,16 @@
     "message": "正在载入..."
   },
   "autolock": {
-    "message": "在"
+    "message": "自动锁定"
   },
   "minutes": {
-    "message": "分钟后自动锁定"
+    "message": "分钟"
   },
   "advanced": {
     "message": "高级选项"
   },
   "period": {
-    "message": "周期"
+    "message": "周期 (秒)"
   },
   "type": {
     "message": "类型"
@@ -410,13 +410,13 @@
     "message": "算法"
   },
   "smart_filter": {
-    "message": "智能过滤器"
+    "message": "智能过滤"
   },
   "backup": {
     "message": "备份"
   },
   "backup_file_info": {
-    "message": "备份数据到文件。"
+    "message": "将账号导出到本地文件以妥善备份。"
   },
   "password_policy_default_hint": {
     "message": "您的密码不符合您组织的安全要求。有关详细信息，请联系组织管理员。"
@@ -461,10 +461,10 @@
     "message": "了解更多"
   },
   "enable_context_menu": {
-    "message": "添加到右键菜单"
+    "message": "右键菜单"
   },
   "no_entires": {
-    "message": "没有可显示的账户。现在添加您的第一个账户。"
+    "message": "暂无账号，扫描二维码或手动添加。"
   },
   "permissions": {
     "message": "权限管理"
@@ -524,10 +524,10 @@
     "message": "未知权限。如果您看到此消息，请发送错误报告。"
   },
   "phrase_wrong": {
-    "message": "密码错误"
+    "message": "密码错误。"
   },
   "activate_auto_filter": {
-    "message": "Warning: Smart filter loosely matches the domain name to an account. Always verify that you are on the correct website before entering a code!"
+    "message": "警告：智能过滤仅按域名宽松匹配账号，输入验证码前请务必确认当前网站域名正确！"
   },
   "import_subtitle": {
     "message": "支持 Tiny2FA v4 加密备份、明文 JSON、otpauth:// 链接以及 Google Authenticator 迁移二维码图片。"
@@ -565,7 +565,9 @@
   "import_success_title": {
     "message": "已成功导入 $COUNT$ 个账号",
     "placeholders": {
-      "count": { "content": "$1" }
+      "count": {
+        "content": "$1"
+      }
     }
   },
   "import_success_desc": {
@@ -574,8 +576,12 @@
   "import_partial_title": {
     "message": "已导入 $OK$ 个账号，$FAIL$ 个失败",
     "placeholders": {
-      "ok": { "content": "$1" },
-      "fail": { "content": "$2" }
+      "ok": {
+        "content": "$1"
+      },
+      "fail": {
+        "content": "$2"
+      }
     }
   },
   "import_partial_desc": {
@@ -596,7 +602,78 @@
   "import_more_accounts": {
     "message": "另 $COUNT$ 个账号",
     "placeholders": {
-      "count": { "content": "$1" }
+      "count": {
+        "content": "$1"
+      }
     }
+  },
+  "back": {
+    "message": "返回"
+  },
+  "theme_system": {
+    "message": "跟随系统"
+  },
+  "no_matching_accounts": {
+    "message": "没有匹配的账号。"
+  },
+  "add_qr_image_short": {
+    "message": "二维码图片"
+  },
+  "add_uri_file_short": {
+    "message": "链接 / 文件"
+  },
+  "download_compatible_json": {
+    "message": "下载兼容 JSON 备份 (.json)"
+  },
+  "footer_tagline": {
+    "message": "原生 Web Crypto · 纯离线"
+  },
+  "move_up": {
+    "message": "上移"
+  },
+  "move_down": {
+    "message": "下移"
+  },
+  "pin": {
+    "message": "置顶"
+  },
+  "show_qr": {
+    "message": "显示二维码"
+  },
+  "unnamed_account": {
+    "message": "未命名"
+  },
+  "generate_next_hotp": {
+    "message": "生成下一个 HOTP 验证码"
+  },
+  "qr_code_title": {
+    "message": "二维码"
+  },
+  "options_subtitle": {
+    "message": "基于原生 Web Crypto API 的纯离线 2FA 浏览器扩展。"
+  },
+  "options_security_note": {
+    "message": "所有密钥与加密凭证均严格保存在浏览器本地存储中。零外部请求、零数据统计、零第三方云端授权。"
+  },
+  "permissions_subtitle": {
+    "message": "Tiny2FA 仅申请最小必要权限，且不申请任何网站主机权限。"
+  },
+  "permission_badge_required": {
+    "message": "必需"
+  },
+  "capture_overlay_hint": {
+    "message": "拖动框选二维码 · 按 Esc 取消"
+  },
+  "import_submit": {
+    "message": "导入"
+  },
+  "add_submit": {
+    "message": "添加"
+  },
+  "save": {
+    "message": "保存"
+  },
+  "cancel": {
+    "message": "取消"
   }
 }

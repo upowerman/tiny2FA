@@ -591,7 +591,7 @@ export function ImportApp() {
               >
                 {busy
                   ? t("import_importing", "Importing...")
-                  : t("import_backup_code", "Import")}
+                  : t("import_submit", "Import")}
               </button>
             </div>
           )}

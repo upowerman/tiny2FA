@@ -103,7 +103,7 @@ export function SettingsView() {
             }
             className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
           >
-            <option value="system">System</option>
+            <option value="system">{t("theme_system", "System")}</option>
             <option value="light">{t("theme_light", "Light")}</option>
             <option value="dark">{t("theme_dark", "Dark")}</option>
             <option value="compact">{t("theme_compact", "Compact")}</option>
@@ -225,7 +225,8 @@ export function SettingsView() {
       </div>
 
       <div className="text-center text-[11px] text-slate-400">
-        Tiny2FA v{version} · Native Web Crypto · Offline First
+        Tiny2FA v{version} ·{" "}
+        {t("footer_tagline", "Native Web Crypto · Offline First")}
       </div>
     </div>
   );

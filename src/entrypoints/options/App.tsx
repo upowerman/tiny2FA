@@ -17,7 +17,10 @@ export function OptionsApp() {
             {t("extName", "Tiny2FA")} v{version}
           </h1>
           <p className="text-slate-500 dark:text-slate-400">
-            Pure offline 2FA extension powered by native Web Crypto API.
+            {t(
+              "options_subtitle",
+              "Pure offline 2FA extension powered by native Web Crypto API.",
+            )}
           </p>
         </div>
       </div>
@@ -25,8 +28,10 @@ export function OptionsApp() {
       <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">
         <Shield className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
         <p className="leading-relaxed">
-          All secrets and encryption keys stay strictly inside your browser
-          storage. Zero external requests, zero analytics, zero cloud OAuth.
+          {t(
+            "options_security_note",
+            "All secrets and encryption keys stay strictly inside your browser storage. Zero external requests, zero analytics, zero cloud OAuth.",
+          )}
         </p>
       </div>
 

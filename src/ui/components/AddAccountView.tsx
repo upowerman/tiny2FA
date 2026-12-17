@@ -72,7 +72,9 @@ export function AddAccountView() {
           className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-medium text-slate-700 transition hover:border-sky-400 hover:text-sky-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
         >
           <ImageUp className="h-4 w-4 text-sky-500" />
-          <span className="truncate">QR Image</span>
+          <span className="truncate">
+            {t("add_qr_image_short", "QR Image")}
+          </span>
         </button>
         <button
           type="button"
@@ -80,7 +82,9 @@ export function AddAccountView() {
           className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-medium text-slate-700 transition hover:border-sky-400 hover:text-sky-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
         >
           <FileUp className="h-4 w-4 text-sky-500" />
-          <span className="truncate">URI / File</span>
+          <span className="truncate">
+            {t("add_uri_file_short", "URI / File")}
+          </span>
         </button>
       </div>
 
@@ -220,7 +224,7 @@ export function AddAccountView() {
           type="submit"
           className="w-full rounded-lg bg-slate-900 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500"
         >
-          {t("ok", "Add Account")}
+          {t("add_submit", "Add Account")}
         </button>
       </form>
     </div>

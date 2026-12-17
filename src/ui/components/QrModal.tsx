@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import QRGen from "qrcode-generator";
 import { useMemo } from "react";
+import { t } from "../../platform/i18n";
 
 interface QrModalProps {
   uri: string;
@@ -32,13 +33,13 @@ export function QrModal({ uri, label, onClose }: QrModalProps) {
       >
         <div className="mb-3 flex items-center justify-between">
           <span className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
-            {label || "QR Code"}
+            {label || t("qr_code_title", "QR Code")}
           </span>
           <button
             type="button"
             onClick={onClose}
             className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-            aria-label="Close"
+            aria-label={t("close", "Close")}
           >
             <X className="h-4 w-4" />
           </button>

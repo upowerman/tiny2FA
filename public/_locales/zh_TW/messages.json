@@ -12,15 +12,15 @@
     "description": "Extension Description."
   },
   "added": {
-    "message": "已新增。",
+    "message": " 已新增",
     "description": "Added Account."
   },
   "errorqr": {
-    "message": "無法識別的QR碼。",
+    "message": "無法識別二維碼。",
     "description": "QR Error."
   },
   "errorsecret": {
-    "message": "帳號金鑰無效",
+    "message": "無效的金鑰",
     "description": "Secret Error."
   },
   "add_code": {
@@ -28,7 +28,7 @@
     "description": "Add account."
   },
   "add_qr": {
-    "message": "掃描QR碼",
+    "message": "掃描二維碼",
     "description": "Scan QR Code."
   },
   "add_secret": {
@@ -36,11 +36,11 @@
     "description": "Manual Entry."
   },
   "migration_fail": {
-    "message": "匯入失敗。若您要從Google Authenticator搬遷資料，請重新從Google Autenticator匯出資料後再重試",
+    "message": "匯入失敗，請檢查格式或重新匯出後再試。",
     "description": "Import migration data failed."
   },
   "migration_partly_fail": {
-    "message": "部分帳號資料未被成功匯入",
+    "message": "部分帳號匯入失敗。",
     "description": "Some migration data is broken."
   },
   "close": {
@@ -76,11 +76,11 @@
     "description": "Secret."
   },
   "updateSuccess": {
-    "message": "成功。",
+    "message": "已完成",
     "description": "Update Success."
   },
   "updateFailure": {
-    "message": "失敗。",
+    "message": "操作失敗",
     "description": "Update Failure."
   },
   "about": {
@@ -112,7 +112,7 @@
     "description": "Confirm Passphrase."
   },
   "confirm_delete": {
-    "message": "您確定要刪除此帳戶嗎？此操作無法復原。",
+    "message": "刪除",
     "description": "Remove entry confirmation"
   },
   "confirm_delete_all": {
@@ -126,7 +126,7 @@
     "message": "這會刪除您所有的資料並重設Authenticator。您將無法復原任何已刪除的資料！在重設Authenticator之前您應備份您的資料。"
   },
   "security_warning": {
-    "message": "您的金鑰將使用此密碼進行加密。請妥善保管，如果遺失您將失去對此金鑰的權限。",
+    "message": "使用 PBKDF2-SHA256（60 萬次迭代）+ AES-256-GCM 本地加密。密碼遺忘後資料無法復原，請牢記。",
     "description": "Passphrase Warning."
   },
   "update": {
@@ -134,7 +134,7 @@
     "description": "Update."
   },
   "phrase_incorrect": {
-    "message": "部份帳號輸入密碼錯誤，您無法新增帳號。請在輸入正確的密碼後繼續。",
+    "message": "保管庫已鎖定，請先解鎖 Tiny2FA。",
     "description": "Passphrase Incorrect."
   },
   "phrase_incorrect_export": {
@@ -142,7 +142,7 @@
     "description": "Skip Unable-decripted Data."
   },
   "phrase_not_match": {
-    "message": "密碼錯誤。",
+    "message": "兩次輸入的密碼不一致。",
     "description": "Passphrase Not Match."
   },
   "encrypted": {
@@ -150,7 +150,7 @@
     "description": "Encrypted."
   },
   "copied": {
-    "message": "複製成功！",
+    "message": "已複製",
     "description": "Copied."
   },
   "feedback": {
@@ -166,7 +166,7 @@
     "description": "Source Code."
   },
   "passphrase_info": {
-    "message": "輸入密碼以解碼帳戶資料。",
+    "message": "輸入主密碼以解鎖",
     "description": "Passphrase Info"
   },
   "sync_clock": {
@@ -186,11 +186,11 @@
     "description": "Remind Backup"
   },
   "capture_failed": {
-    "message": "讀取失敗，請於重新載入頁面後重試。",
+    "message": "網頁掃碼啟動失敗，請重新整理頁面後重試，或直接匯入二維碼圖片。",
     "description": "Capture Failed"
   },
   "capture_local_file_failed": {
-    "message": "您是否試著從本地檔案掃描QR碼? 請改用 匯入QR碼圖片備份。",
+    "message": "本地檔案頁面暫不支援網頁掃碼，請直接匯入二維碼圖片。",
     "description": "Import QR image backup instead of scan local image"
   },
   "capture_unsupported_page": {
@@ -202,11 +202,11 @@
     "description": "Quick action button to import QR image"
   },
   "based_on_time": {
-    "message": "驗證碼",
+    "message": "基於時間 (TOTP)",
     "description": "Time Based"
   },
   "based_on_counter": {
-    "message": "一次性驗證碼",
+    "message": "基於計數器 (HOTP)",
     "description": "Counter Based"
   },
   "resize_popup_page": {
@@ -218,11 +218,11 @@
     "description": "Scale"
   },
   "export_info": {
-    "message": "警告：所有備份均未加密。想要將賬號新增至其他應用？請點選賬號右上角隱藏的圖示。",
+    "message": "未設定主密碼時，匯出的備份將包含明文金鑰，請妥善保管。",
     "description": "Export menu info text"
   },
   "download_backup": {
-    "message": "下載備份檔案",
+    "message": "下載備份",
     "description": "Download backup file."
   },
   "import_backup": {
@@ -230,11 +230,11 @@
     "description": "Import backup."
   },
   "import_backup_file": {
-    "message": "以檔案匯入",
+    "message": "備份檔案",
     "description": "Import backup file."
   },
   "import_backup_qr": {
-    "message": "匯入 QR 圖片備份",
+    "message": "二維碼圖片",
     "description": "Import qr image backup."
   },
   "import_qr_images": {
@@ -242,7 +242,7 @@
     "description": "Import qr images. Shown as add account method."
   },
   "import_backup_code": {
-    "message": "以文字匯入",
+    "message": "文字 / 連結",
     "description": "Import backup code."
   },
   "import_otp_urls": {
@@ -258,7 +258,7 @@
     "description": "You can select multiple image files to import backup in batches."
   },
   "show_all_entries": {
-    "message": "顯示全部條目",
+    "message": "顯示全部帳號",
     "description": "Show all entries."
   },
   "dropbox_risk": {
@@ -266,7 +266,7 @@
     "description": "Backup risk warning."
   },
   "import_error_password": {
-    "message": "您必須提供正確的密碼才能匯入備份。",
+    "message": "保管庫已鎖定。請先在擴充功能彈窗中解鎖 Tiny2FA，再重新載入此頁面。",
     "description": "Error password warning when import backups."
   },
   "local_passphrase_warning": {
@@ -278,7 +278,7 @@
     "description": "Remove password."
   },
   "download_enc_backup": {
-    "message": "下載密碼保護備份",
+    "message": "下載加密備份",
     "description": "Download Encrypted Backup"
   },
   "search": {
@@ -286,7 +286,7 @@
     "description": "Search"
   },
   "popout": {
-    "message": "彈出模式",
+    "message": "獨立視窗",
     "description": "Make window turn into persistent popup"
   },
   "lock": {
@@ -302,7 +302,7 @@
     "description": "Manual backup"
   },
   "use_autofill": {
-    "message": "啟用自動填充",
+    "message": "點擊自動填入",
     "description": "Use Autofill"
   },
   "use_high_contrast": {
@@ -326,7 +326,7 @@
     "description": "Simple theme"
   },
   "theme_compact": {
-    "message": "壓縮",
+    "message": "緊湊",
     "description": "Compact theme"
   },
   "theme_high_contrast": {
@@ -386,16 +386,16 @@
     "message": "載入中..."
   },
   "autolock": {
-    "message": "鎖定於"
+    "message": "自動鎖定"
   },
   "minutes": {
     "message": "分鐘"
   },
   "advanced": {
-    "message": "進階設定"
+    "message": "進階選項"
   },
   "period": {
-    "message": "有效期"
+    "message": "週期 (秒)"
   },
   "type": {
     "message": "類型"
@@ -404,10 +404,10 @@
     "message": "無效"
   },
   "digits": {
-    "message": "數字"
+    "message": "位數"
   },
   "algorithm": {
-    "message": "算法"
+    "message": "演算法"
   },
   "smart_filter": {
     "message": "智慧過濾"
@@ -416,7 +416,7 @@
     "message": "備份"
   },
   "backup_file_info": {
-    "message": "備份至檔案"
+    "message": "將帳號匯出至本地檔案以妥善備份。"
   },
   "password_policy_default_hint": {
     "message": "您的密碼不符合您組織的安全要求。 有關詳細信息，請聯繫您的管理員。"
@@ -461,10 +461,10 @@
     "message": "了解更多"
   },
   "enable_context_menu": {
-    "message": "加到右鍵選單"
+    "message": "右鍵選單"
   },
   "no_entires": {
-    "message": "帳號不存在，請新增帳號。"
+    "message": "暫無帳號，掃描二維碼或手動新增。"
   },
   "permissions": {
     "message": "使用權限"
@@ -488,10 +488,10 @@
     "message": "允許登入第三方儲存服務。"
   },
   "permission_alarms": {
-    "message": "Allows auto-lock to work."
+    "message": "允許自動鎖定計時器運作。"
   },
   "permission_scripting": {
-    "message": "Inject scripts into he current tab to scan QR codes and allow auto-fill to work."
+    "message": "按需向目前分頁注入 QR 掃描或自動填入腳本。"
   },
   "permission_clipboard_write": {
     "message": "授權點選帳戶時複製驗證碼到剪貼簿。"
@@ -524,10 +524,10 @@
     "message": "未知的權限。您如果看到這個訊息，請回報程式異常。"
   },
   "phrase_wrong": {
-    "message": "密碼錯誤"
+    "message": "密碼錯誤。"
   },
   "activate_auto_filter": {
-    "message": "Warning: Smart filter loosely matches the domain name to an account. Always verify that you are on the correct website before entering a code!"
+    "message": "警告：智慧篩選僅依網域寬鬆比對帳號，輸入驗證碼前請務必確認目前網站網域正確！"
   },
   "import_subtitle": {
     "message": "支援 Tiny2FA v4 加密備份、明文 JSON、otpauth:// 連結以及 Google Authenticator 遷移二維碼圖片。"
@@ -565,7 +565,9 @@
   "import_success_title": {
     "message": "已成功匯入 $COUNT$ 個帳號",
     "placeholders": {
-      "count": { "content": "$1" }
+      "count": {
+        "content": "$1"
+      }
     }
   },
   "import_success_desc": {
@@ -574,8 +576,12 @@
   "import_partial_title": {
     "message": "已匯入 $OK$ 個帳號，$FAIL$ 個失敗",
     "placeholders": {
-      "ok": { "content": "$1" },
-      "fail": { "content": "$2" }
+      "ok": {
+        "content": "$1"
+      },
+      "fail": {
+        "content": "$2"
+      }
     }
   },
   "import_partial_desc": {
@@ -596,7 +602,78 @@
   "import_more_accounts": {
     "message": "另 $COUNT$ 個帳號",
     "placeholders": {
-      "count": { "content": "$1" }
+      "count": {
+        "content": "$1"
+      }
     }
+  },
+  "back": {
+    "message": "返回"
+  },
+  "theme_system": {
+    "message": "跟隨系統"
+  },
+  "no_matching_accounts": {
+    "message": "沒有符合的帳號。"
+  },
+  "add_qr_image_short": {
+    "message": "二維碼圖片"
+  },
+  "add_uri_file_short": {
+    "message": "連結 / 檔案"
+  },
+  "download_compatible_json": {
+    "message": "下載相容 JSON 備份 (.json)"
+  },
+  "footer_tagline": {
+    "message": "原生 Web Crypto · 純離線"
+  },
+  "move_up": {
+    "message": "上移"
+  },
+  "move_down": {
+    "message": "下移"
+  },
+  "pin": {
+    "message": "置頂"
+  },
+  "show_qr": {
+    "message": "顯示二維碼"
+  },
+  "unnamed_account": {
+    "message": "未命名"
+  },
+  "generate_next_hotp": {
+    "message": "產生下一個 HOTP 驗證碼"
+  },
+  "qr_code_title": {
+    "message": "二維碼"
+  },
+  "options_subtitle": {
+    "message": "基於原生 Web Crypto API 的純離線 2FA 瀏覽器擴充功能。"
+  },
+  "options_security_note": {
+    "message": "所有金鑰與加密憑證均嚴格保存在瀏覽器本地儲存中。零外部請求、零資料統計、零第三方雲端授權。"
+  },
+  "permissions_subtitle": {
+    "message": "Tiny2FA 僅申請最小必要權限，且不申請任何網站主機權限。"
+  },
+  "permission_badge_required": {
+    "message": "必需"
+  },
+  "capture_overlay_hint": {
+    "message": "拖動框選二維碼 · 按 Esc 取消"
+  },
+  "import_submit": {
+    "message": "匯入"
+  },
+  "add_submit": {
+    "message": "新增"
+  },
+  "save": {
+    "message": "儲存"
+  },
+  "cancel": {
+    "message": "取消"
   }
 }

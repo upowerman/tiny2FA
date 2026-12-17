@@ -167,7 +167,7 @@ export function App() {
               type="button"
               onClick={handleBack}
               className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-              aria-label="Back"
+              aria-label={t("back", "Back")}
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -255,7 +255,7 @@ export function App() {
       {/* Main Content */}
       {!initialized ? (
         <div className="flex flex-1 items-center justify-center text-xs text-slate-400">
-          Loading...
+          {t("loading", "Loading...")}
         </div>
       ) : view === "unlock" ? (
         <UnlockView />
@@ -313,7 +313,7 @@ export function App() {
                         "no_entires",
                         "No accounts yet. Scan a QR code or add one.",
                       )
-                    : "No matching accounts."}
+                    : t("no_matching_accounts", "No matching accounts.")}
                 </p>
                 {accounts.length === 0 && (
                   <button

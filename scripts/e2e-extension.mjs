@@ -239,7 +239,7 @@ async function run() {
     await popup.click('form button[type="submit"]');
 
     await popup.waitForSelector("text=Office");
-    await popup.click('button[title="Generate next HOTP code"]');
+    await popup.click('[data-testid="btn-next-hotp"]');
     await popup.waitForSelector("text=755 224");
     logPass(
       "3. Manual TOTP + RFC 4226 HOTP (755 224) account creation verified",
@@ -252,8 +252,8 @@ async function run() {
 
     // 5. Edit mode: pin, show QR modal, close modal, exit edit mode
     await popup.click('[data-testid="btn-edit"]');
-    await popup.locator('button[title="Pin"]').first().click();
-    await popup.locator('button[title="Show QR"]').first().click();
+    await popup.locator('[data-testid="btn-pin"]').first().click();
+    await popup.locator('[data-testid="btn-show-qr"]').first().click();
     const qrImgSrc = await popup
       .locator('img[alt="OTP QR Code"]')
       .getAttribute("src");
@@ -261,7 +261,7 @@ async function run() {
       qrImgSrc?.startsWith("data:image/"),
       "QR modal should render valid data URL image",
     );
-    await popup.click('button[aria-label="Close"]');
+    await popup.click("dialog button");
     await popup.click('[data-testid="btn-edit"]');
     logPass("5. Edit mode (pin, QR modal render & close) verified");
 
