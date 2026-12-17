@@ -1,0 +1,446 @@
+import { create } from "zustand";
+import { unlockVaultWithPassword } from "../../core/crypto";
+import { extractSiteContext, matchAccountsForSite } from "../../core/domain";
+import {
+  generateOtpCode,
+  getRemainingSeconds,
+  isCounterBased,
+} from "../../core/otp";
+import {
+  DEFAULT_USER_SETTINGS,
+  type ManagedPolicy,
+  type OtpAccount,
+  type SiteContext,
+  type StorageLocation,
+  type UserSettings,
+  type VaultKeyRecord,
+  type VaultSessionKey,
+} from "../../core/types";
+import { sendRuntimeMessage } from "../../platform/messages";
+import {
+  getManagedPolicy,
+  getSessionKey,
+  getSettings,
+  loadVault,
+  migrateStorageArea,
+  persistAccounts,
+  removeMasterPassword,
+  saveSettings,
+  setMasterPassword,
+} from "../../platform/storage";
+import { getCurrentTab } from "../../platform/tabs";
+
+export type PopupView =
+  | "list"
+  | "unlock"
+  | "add"
+  | "settings"
+  | "security"
+  | "backup";
+
+interface VaultStoreState {
+  initialized: boolean;
+  locked: boolean;
+  vaultKey: VaultKeyRecord | null;
+  sessionKey: VaultSessionKey | null;
+  accounts: OtpAccount[];
+  codes: Record<string, string>;
+  remaining: Record<string, number>;
+  settings: UserSettings;
+  policy: ManagedPolicy;
+  siteContext: SiteContext;
+  matchedIds: Set<string>;
+  filterActive: boolean;
+  searchQuery: string;
+  editMode: boolean;
+  view: PopupView;
+  qrModalUri: string | null;
+  qrModalLabel: string;
+  toast: string | null;
+  hotpCooldown: Record<string, boolean>;
+
+  init: () => Promise<void>;
+  refreshCodes: () => Promise<void>;
+  unlock: (password: string) => Promise<boolean>;
+  lockVault: () => Promise<void>;
+  addAccount: (account: OtpAccount) => Promise<void>;
+  updateAccount: (id: string, patch: Partial<OtpAccount>) => Promise<void>;
+  deleteAccount: (id: string) => Promise<void>;
+  togglePin: (id: string) => Promise<void>;
+  moveAccount: (id: string, direction: "up" | "down") => Promise<void>;
+  nextHotpCode: (id: string) => Promise<void>;
+  updateSettings: (patch: Partial<UserSettings>) => Promise<void>;
+  switchStorageLocation: (target: StorageLocation) => Promise<void>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  clearPassword: (
+    currentPassword: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  setView: (view: PopupView) => void;
+  setSearchQuery: (q: string) => void;
+  setFilterActive: (active: boolean) => void;
+  setEditMode: (editing: boolean) => void;
+  openQrModal: (uri: string, label: string) => void;
+  closeQrModal: () => void;
+  showToast: (message: string) => void;
+}
+
+let toastTimer: number | undefined;
+
+async function computeSiteContext(): Promise<SiteContext> {
+  const params = new URLSearchParams(window.location.search);
+  const urlParam = params.get("url");
+  const titleParam = params.get("title");
+  if (urlParam && titleParam) {
+    return extractSiteContext(urlParam, titleParam);
+  }
+  const tab = await getCurrentTab();
+  return extractSiteContext(tab?.url, tab?.title);
+}
+
+export const useVaultStore = create<VaultStoreState>((set, get) => ({
+  initialized: false,
+  locked: false,
+  vaultKey: null,
+  sessionKey: null,
+  accounts: [],
+  codes: {},
+  remaining: {},
+  settings: DEFAULT_USER_SETTINGS,
+  policy: {},
+  siteContext: { title: null, domainName: null, hostname: null },
+  matchedIds: new Set<string>(),
+  filterActive: true,
+  searchQuery: "",
+  editMode: false,
+  view: "list",
+  qrModalUri: null,
+  qrModalLabel: "",
+  toast: null,
+  hotpCooldown: {},
+
+  init: async () => {
+    const [settings, policy, sessionKey, siteContext] = await Promise.all([
+      getSettings(),
+      getManagedPolicy(),
+      getSessionKey(),
+      computeSiteContext(),
+    ]);
+
+    const { accounts, vaultKey, locked } = await loadVault(sessionKey);
+    const matched = matchAccountsForSite(siteContext, accounts);
+    const matchedIds = new Set(matched.map((a) => a.id));
+
+    set({
+      initialized: true,
+      locked,
+      vaultKey,
+      sessionKey: locked ? null : sessionKey,
+      accounts,
+      settings,
+      policy,
+      siteContext,
+      matchedIds,
+      filterActive: settings.smartFilter && matchedIds.size > 0,
+      view: locked ? "unlock" : get().view,
+    });
+
+    if (!locked) {
+      await get().refreshCodes();
+    }
+  },
+
+  refreshCodes: async () => {
+    const { accounts, settings } = get();
+    const nowMs = Date.now();
+    const computedCodes: Record<string, string> = {};
+    const nextRemaining: Record<string, number> = {};
+
+    await Promise.all(
+      accounts.map(async (account) => {
+        if (isCounterBased(account.type)) {
+          return;
+        }
+        nextRemaining[account.id] = getRemainingSeconds(
+          account.period,
+          nowMs,
+          settings.offset,
+        );
+        try {
+          computedCodes[account.id] = await generateOtpCode({
+            type: account.type,
+            secret: account.secret,
+            period: account.period,
+            digits: account.digits,
+            algorithm: account.algorithm,
+            clockOffsetSec: settings.offset,
+            nowMs,
+          });
+        } catch {
+          computedCodes[account.id] = "INVALID";
+        }
+      }),
+    );
+
+    set((state) => {
+      if (state.locked) {
+        return state;
+      }
+      const nextCodes: Record<string, string> = {
+        ...state.codes,
+        ...computedCodes,
+      };
+      for (const account of state.accounts) {
+        if (isCounterBased(account.type) && !nextCodes[account.id]) {
+          nextCodes[account.id] = "••••••";
+        }
+      }
+      return { codes: nextCodes, remaining: nextRemaining };
+    });
+  },
+
+  unlock: async (password: string) => {
+    const { vaultKey, siteContext, settings } = get();
+    if (!vaultKey) {
+      return false;
+    }
+    const sessionKey = await unlockVaultWithPassword(password, vaultKey);
+    if (!sessionKey) {
+      return false;
+    }
+
+    await sendRuntimeMessage({ action: "cacheSessionKey", sessionKey });
+    const { accounts } = await loadVault(sessionKey);
+    const matched = matchAccountsForSite(siteContext, accounts);
+    const matchedIds = new Set(matched.map((a) => a.id));
+
+    set({
+      locked: false,
+      sessionKey,
+      accounts,
+      matchedIds,
+      filterActive: settings.smartFilter && matchedIds.size > 0,
+      view: "list",
+    });
+
+    await get().refreshCodes();
+    return true;
+  },
+
+  lockVault: async () => {
+    await sendRuntimeMessage({ action: "lock" });
+    set({
+      locked: true,
+      sessionKey: null,
+      accounts: [],
+      codes: {},
+      view: "unlock",
+    });
+  },
+
+  addAccount: async (account: OtpAccount) => {
+    const { accounts, sessionKey, siteContext } = get();
+    const next = [account, ...accounts].map((item, idx) => ({
+      ...item,
+      index: idx,
+    }));
+    await persistAccounts(next, sessionKey);
+    const matched = matchAccountsForSite(siteContext, next);
+    set({
+      accounts: next,
+      matchedIds: new Set(matched.map((a) => a.id)),
+      view: "list",
+      editMode: false,
+    });
+    await get().refreshCodes();
+  },
+
+  updateAccount: async (id: string, patch: Partial<OtpAccount>) => {
+    const { accounts, sessionKey, siteContext } = get();
+    const next = accounts.map((acc) =>
+      acc.id === id ? { ...acc, ...patch } : acc,
+    );
+    await persistAccounts(next, sessionKey);
+    const matched = matchAccountsForSite(siteContext, next);
+    set({
+      accounts: next,
+      matchedIds: new Set(matched.map((a) => a.id)),
+    });
+  },
+
+  deleteAccount: async (id: string) => {
+    const { accounts, sessionKey, siteContext } = get();
+    const next = accounts
+      .filter((acc) => acc.id !== id)
+      .map((acc, idx) => ({ ...acc, index: idx }));
+    await persistAccounts(next, sessionKey, [id]);
+    const matched = matchAccountsForSite(siteContext, next);
+    set({
+      accounts: next,
+      matchedIds: new Set(matched.map((a) => a.id)),
+    });
+  },
+
+  togglePin: async (id: string) => {
+    const { accounts, sessionKey } = get();
+    const next = accounts.map((acc) =>
+      acc.id === id ? { ...acc, pinned: !acc.pinned } : acc,
+    );
+    await persistAccounts(next, sessionKey);
+    set({ accounts: next });
+  },
+
+  moveAccount: async (id: string, direction: "up" | "down") => {
+    const { accounts, sessionKey } = get();
+    const pinned = accounts.filter((a) => a.pinned);
+    const unpinned = accounts.filter((a) => !a.pinned);
+    const ordered = [...pinned, ...unpinned];
+    const idx = ordered.findIndex((a) => a.id === id);
+    if (idx === -1) {
+      return;
+    }
+    const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= ordered.length) {
+      return;
+    }
+    const currentItem = ordered[idx];
+    const swapItem = ordered[targetIdx];
+    if (!currentItem || !swapItem || currentItem.pinned !== swapItem.pinned) {
+      return;
+    }
+    ordered[idx] = swapItem;
+    ordered[targetIdx] = currentItem;
+    const reindexed = ordered.map((item, i) => ({ ...item, index: i }));
+    await persistAccounts(reindexed, sessionKey);
+    set({ accounts: reindexed });
+  },
+
+  nextHotpCode: async (id: string) => {
+    const { accounts, sessionKey, hotpCooldown } = get();
+    if (hotpCooldown[id]) {
+      return;
+    }
+    const account = accounts.find((a) => a.id === id);
+    if (!account || !isCounterBased(account.type)) {
+      return;
+    }
+
+    set((state) => ({
+      hotpCooldown: { ...state.hotpCooldown, [id]: true },
+    }));
+    try {
+      const code = await generateOtpCode({
+        type: account.type,
+        secret: account.secret,
+        counter: account.counter,
+        digits: account.digits,
+        algorithm: account.algorithm,
+      });
+      const updated = accounts.map((a) =>
+        a.id === id ? { ...a, counter: a.counter + 1 } : a,
+      );
+      await persistAccounts(updated, sessionKey);
+      set((state) => ({
+        accounts: state.accounts.map((a) =>
+          a.id === id ? { ...a, counter: account.counter + 1 } : a,
+        ),
+        codes: { ...state.codes, [id]: code },
+      }));
+    } finally {
+      window.setTimeout(() => {
+        set((state) => ({
+          hotpCooldown: { ...state.hotpCooldown, [id]: false },
+        }));
+      }, 3000);
+    }
+  },
+
+  updateSettings: async (patch: Partial<UserSettings>) => {
+    set((state) => ({ settings: { ...state.settings, ...patch } }));
+    const updated = await saveSettings(patch);
+    set({ settings: updated });
+    if (patch.autolock !== undefined) {
+      await sendRuntimeMessage({ action: "resetAutolock" });
+    }
+    if (patch.enableContextMenu !== undefined) {
+      await sendRuntimeMessage({ action: "updateContextMenu" });
+    }
+  },
+
+  switchStorageLocation: async (target: StorageLocation) => {
+    await migrateStorageArea(target);
+    const settings = await getSettings();
+    set({ settings });
+  },
+
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    const { vaultKey, accounts, policy } = get();
+    if (!newPassword) {
+      return { ok: false, error: "empty" };
+    }
+    if (policy.passwordPolicy) {
+      try {
+        const regex = new RegExp(policy.passwordPolicy);
+        if (!regex.test(newPassword)) {
+          return {
+            ok: false,
+            error: policy.passwordPolicyHint || "policy_failed",
+          };
+        }
+      } catch {
+        // Ignore invalid managed regex
+      }
+    }
+    if (vaultKey) {
+      const verified = await unlockVaultWithPassword(currentPassword, vaultKey);
+      if (!verified) {
+        return { ok: false, error: "wrong_password" };
+      }
+    }
+
+    const { keyRecord, sessionKey } = await setMasterPassword(
+      newPassword,
+      accounts,
+    );
+    await sendRuntimeMessage({ action: "cacheSessionKey", sessionKey });
+    set({ vaultKey: keyRecord, sessionKey, locked: false, view: "list" });
+    return { ok: true };
+  },
+
+  clearPassword: async (currentPassword: string) => {
+    const { vaultKey, accounts } = get();
+    if (vaultKey) {
+      const verified = await unlockVaultWithPassword(currentPassword, vaultKey);
+      if (!verified) {
+        return { ok: false, error: "wrong_password" };
+      }
+    }
+
+    await removeMasterPassword(accounts);
+    await sendRuntimeMessage({ action: "lock" });
+    set({ vaultKey: null, sessionKey: null, locked: false, view: "list" });
+    return { ok: true };
+  },
+
+  setView: (view) => set({ view }),
+  setSearchQuery: (searchQuery) => set({ searchQuery }),
+  setFilterActive: (filterActive) => set({ filterActive }),
+  setEditMode: (editMode) =>
+    set((state) => ({
+      editMode,
+      filterActive: editMode ? false : state.filterActive,
+    })),
+  openQrModal: (uri, label) => set({ qrModalUri: uri, qrModalLabel: label }),
+  closeQrModal: () => set({ qrModalUri: null, qrModalLabel: "" }),
+  showToast: (message: string) => {
+    if (toastTimer !== undefined) {
+      window.clearTimeout(toastTimer);
+    }
+    set({ toast: message });
+    toastTimer = window.setTimeout(() => {
+      set({ toast: null });
+    }, 1800);
+  },
+}));

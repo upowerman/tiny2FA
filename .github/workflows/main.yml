@@ -7,9 +7,9 @@ on:
     branches: [main]
 
 jobs:
-  build-and-test:
+  verify:
     runs-on: ubuntu-latest
-    name: Build, Audit & Test (Edge MV3)
+    name: Typecheck, Lint, Test & MV3 Audit
 
     steps:
       - uses: actions/checkout@v4
@@ -23,39 +23,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: TypeScript typecheck
-        run: npx tsc --noEmit
+      - name: Run full verification gate
+        run: npm run verify
 
-      - name: Run unit tests
-        run: xvfb-run --auto-servernum npm test
-
-      - name: Build Edge MV3 production bundle
-        run: npm run edge
-
-      - name: Audit Edge manifest and bundle hygiene
-        run: |
-          node -e '
-            const fs = require("fs");
-            const m = JSON.parse(fs.readFileSync("edge/manifest.json", "utf8"));
-            if (m.manifest_version !== 3) throw new Error("Expected MV3");
-            for (const forbidden of ["key", "update_url", "oauth2", "optional_host_permissions"]) {
-              if (forbidden in m) throw new Error("Forbidden manifest key: " + forbidden);
-            }
-            if ((m.permissions || []).includes("identity")) {
-              throw new Error("identity permission must not be present");
-            }
-            console.log("Manifest hygiene OK:", m.name, m.version);
-          '
-          if find edge -name "*.map" | grep -q .; then
-            echo "Found unexpected .map files in edge/"
-            exit 1
-          fi
-          if grep -q "XMLHttpRequest" edge/dist/background.js; then
-            echo "Found XMLHttpRequest in Service Worker background.js"
-            exit 1
-          fi
-          if grep -rnE "dropboxapi|googleapis|microsoftonline|graph\.microsoft|authenticator\.cc|otp\.ee|launchWebAuthFlow|getAuthToken" edge/dist/; then
-            echo "Found forbidden network/OAuth references in edge/dist/"
-            exit 1
-          fi
-          echo "All Edge MV3 audits passed!"
+      - name: Build Chrome & Firefox targets
+        run: npm run build:chrome && npm run build:firefox
