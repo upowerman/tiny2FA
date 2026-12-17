@@ -1,55 +1,52 @@
 import { BrowserStorage, isOldKey } from "./storage";
 
+function postArgonMessage<T>(payload: Record<string, unknown>): Promise<T> {
+  const iframe = document.getElementById("argon-sandbox");
+  if (!(iframe instanceof HTMLIFrameElement) || !iframe.contentWindow) {
+    throw new Error("argon-sandbox missing!");
+  }
+
+  const contentWindow = iframe.contentWindow;
+  const requestId = crypto.randomUUID();
+
+  return new Promise<T>((resolve) => {
+    const onMessage = (response: MessageEvent) => {
+      if (
+        response.source !== contentWindow ||
+        !response.data ||
+        response.data.requestId !== requestId
+      ) {
+        return;
+      }
+      window.removeEventListener("message", onMessage);
+      resolve(response.data.response as T);
+    };
+
+    window.addEventListener("message", onMessage);
+    contentWindow.postMessage({ ...payload, requestId }, "*");
+  });
+}
+
 export async function argonHash(
   value: string,
   salt: string
 ): Promise<string | undefined> {
-  const iframe = document.getElementById("argon-sandbox");
-  const message = {
+  return postArgonMessage<string | undefined>({
     action: "hash",
     value,
     salt,
-  };
-
-  if (!iframe) {
-    throw new Error("argon-sandbox missing!");
-  }
-
-  const argonPromise: Promise<string | undefined> = new Promise((resolve) => {
-    window.addEventListener("message", (response) => {
-      resolve(response.data.response);
-    });
-    // @ts-expect-error bad typings
-    iframe.contentWindow.postMessage(message, "*");
   });
-
-  return argonPromise;
 }
 
 export async function argonVerify(
   value: string,
   hash: string
 ): Promise<boolean> {
-  const iframe = document.getElementById("argon-sandbox");
-  const message = {
+  return postArgonMessage<boolean>({
     action: "verify",
     value,
     hash,
-  };
-
-  if (!iframe) {
-    throw new Error("argon-sandbox missing!");
-  }
-
-  const argonPromise: Promise<boolean> = new Promise((resolve) => {
-    window.addEventListener("message", (response) => {
-      resolve(response.data.response);
-    });
-    // @ts-expect-error bad typings
-    iframe.contentWindow.postMessage(message, "*");
   });
-
-  return argonPromise;
 }
 
 // Verify a password using keys in BrowserStorage

@@ -209,6 +209,38 @@ export default Vue.extend({
         return;
       }
 
+      if (this.$store.state.menu.useAutofill) {
+        try {
+          await insertContentScript();
+          const tab = await getCurrentTab();
+          if (tab && tab.id) {
+            chrome.tabs
+              .sendMessage(tab.id, {
+                action: "pastecode",
+                code: entry.code,
+              })
+              .catch(() => {
+                // Ignore if tab cannot receive autofill message
+              });
+          }
+        } catch {
+          // Ignore autofill failures on restricted tabs
+        }
+      }
+
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(entry.code);
+          this.$store.dispatch(
+            "notification/ephermalMessage",
+            this.i18n.copied
+          );
+          return;
+        } catch {
+          // Fall back to clipboardWrite permission + execCommand below
+        }
+      }
+
       chrome.permissions.request(
         { permissions: ["clipboardWrite"] },
         async (granted) => {
@@ -220,23 +252,12 @@ export default Vue.extend({
               return;
             }
 
-            if (this.$store.state.menu.useAutofill) {
-              await insertContentScript();
-              const tab = await getCurrentTab();
-              if (tab && tab.id) {
-                chrome.tabs.sendMessage(tab.id, {
-                  action: "pastecode",
-                  code: entry.code,
-                });
-              }
-            }
-
             const lastActiveElement = document.activeElement as HTMLElement;
             codeClipboard.value = entry.code;
             codeClipboard.focus();
             codeClipboard.select();
             document.execCommand("Copy");
-            lastActiveElement.focus();
+            lastActiveElement?.focus();
             this.$store.dispatch(
               "notification/ephermalMessage",
               this.i18n.copied

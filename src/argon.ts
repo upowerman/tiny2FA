@@ -11,13 +11,19 @@ window.addEventListener("message", (event) => {
   switch (message.action) {
     case "hash":
       Argon.hash(message.value, message.salt).then((hash) => {
-        source.postMessage({ response: hash }, event.origin);
+        source.postMessage(
+          { requestId: message.requestId, response: hash },
+          event.origin
+        );
       });
       break;
 
     case "verify":
       Argon.compareHash(message.hash, message.value).then((result) => {
-        source.postMessage({ response: result }, event.origin);
+        source.postMessage(
+          { requestId: message.requestId, response: result },
+          event.origin
+        );
       });
       break;
 

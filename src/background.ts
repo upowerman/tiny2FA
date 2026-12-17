@@ -12,9 +12,39 @@ import { getOTPAuthPerLineFromOPTAuthMigration } from "./models/migration";
 import { isFirefox } from "./browser";
 import { UserSettings } from "./models/settings";
 
-let contentTab: chrome.tabs.Tab | undefined;
+let contentTabId: number | undefined;
 
-chrome.runtime.onMessage.addListener(async (message, sender) => {
+async function setContentTabId(tabId?: number) {
+  contentTabId = tabId;
+  await chrome.storage.session.set({ contentTabId: tabId ?? null });
+}
+
+async function resolveContentTabId(
+  senderTab?: chrome.tabs.Tab
+): Promise<number | undefined> {
+  if (senderTab?.id !== undefined) {
+    return senderTab.id;
+  }
+  if (contentTabId !== undefined) {
+    return contentTabId;
+  }
+  const { contentTabId: storedId } = await chrome.storage.session.get(
+    "contentTabId"
+  );
+  return typeof storedId === "number" ? storedId : undefined;
+}
+
+function sendTabMessageSafe(tabId: number, payload: unknown) {
+  chrome.tabs.sendMessage(tabId, payload).catch(() => {
+    // Ignore when content script or tab is no longer available
+  });
+}
+
+async function handleRuntimeMessage(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  message: any,
+  sender: chrome.runtime.MessageSender
+) {
   await UserSettings.updateItems();
 
   if (message.action === "getCapture") {
@@ -22,47 +52,57 @@ chrome.runtime.onMessage.addListener(async (message, sender) => {
       return;
     }
     const url = await getCapture(sender.tab);
-    const targetTab = contentTab?.id ? contentTab : sender.tab;
-    if (targetTab.id) {
+    const targetTabId = await resolveContentTabId(sender.tab);
+    if (targetTabId !== undefined) {
       message.info.url = url;
-      chrome.tabs.sendMessage(targetTab.id, {
+      sendTabMessageSafe(targetTabId, {
         action: "sendCaptureUrl",
         info: message.info,
       });
     }
   } else if (message.action === "getTotp") {
-    getTotp(message.info);
+    const targetTabId = await resolveContentTabId(sender.tab);
+    await getTotp(message.info, false, targetTabId);
   } else if (message.action === "cachePassphrase") {
-    chrome.storage.session.set({
+    await chrome.storage.session.set({
       cachedPassphrase: message.value,
       cachedKeyId: message.keyId,
     });
-    chrome.alarms.clear("autolock");
-    setAutolock();
+    await chrome.alarms.clear("autolock");
+    await setAutolock();
   } else if (message.action === "lock") {
-    chrome.storage.session.set({ cachedPassphrase: null, cachedKeyId: null });
+    await chrome.storage.session.set({
+      cachedPassphrase: null,
+      cachedKeyId: null,
+    });
   } else if (message.action === "resetAutolock") {
-    chrome.alarms.clear("autolock");
-    setAutolock();
+    await chrome.alarms.clear("autolock");
+    await setAutolock();
   } else if (message.action === "updateContentTab") {
-    contentTab = message.data;
+    await setContentTabId(message.data?.id);
   } else if (message.action === "updateContextMenu") {
-    updateContextMenu();
+    await updateContextMenu();
   }
+}
 
-  // https://stackoverflow.com/a/56483156
-  return true;
+chrome.runtime.onMessage.addListener((message, sender) => {
+  void handleRuntimeMessage(message, sender);
 });
 
 chrome.alarms.onAlarm.addListener(() => {
-  chrome.storage.session.set({ cachedPassphrase: null, cachedKeyId: null });
-  if (contentTab && contentTab.id) {
-    chrome.tabs.sendMessage(contentTab.id, { action: "stopCapture" });
-  }
-  chrome.runtime.sendMessage({ action: "stopImport" });
-
-  // https://stackoverflow.com/a/56483156
-  return true;
+  void (async () => {
+    await chrome.storage.session.set({
+      cachedPassphrase: null,
+      cachedKeyId: null,
+    });
+    const targetTabId = await resolveContentTabId();
+    if (targetTabId !== undefined) {
+      sendTabMessageSafe(targetTabId, { action: "stopCapture" });
+    }
+    chrome.runtime.sendMessage({ action: "stopImport" }).catch(() => {
+      // Import page may not be open
+    });
+  })();
 });
 
 async function getCapture(tab: chrome.tabs.Tab) {
@@ -73,11 +113,11 @@ async function getCapture(tab: chrome.tabs.Tab) {
   return dataUrl;
 }
 
-async function getTotp(text: string, silent = false) {
-  if (!contentTab || !contentTab.id || !text) {
+async function getTotp(text: string, silent = false, tabId?: number) {
+  const id = tabId ?? (await resolveContentTabId());
+  if (id === undefined || !text) {
     return false;
   }
-  const id = contentTab.id;
 
   if (text.indexOf("otpauth://") !== 0) {
     if (text.indexOf("otpauth-migration://") === 0) {
@@ -89,7 +129,7 @@ async function getTotp(text: string, silent = false) {
 
       const getTotpPromises: Array<Promise<boolean>> = [];
       for (const otpUrl of otpUrls) {
-        getTotpPromises.push(getTotp(otpUrl, true));
+        getTotpPromises.push(getTotp(otpUrl, true, id));
       }
 
       const getTotpResults = await Promise.allSettled(getTotpPromises);
@@ -237,7 +277,11 @@ async function getTotp(text: string, silent = false) {
   }
 }
 
-chrome.commands.onCommand.addListener(async (command: string) => {
+chrome.commands.onCommand.addListener((command: string) => {
+  void handleCommand(command);
+});
+
+async function handleCommand(command: string) {
   const { cachedPassphrase, cachedKeyId } = await chrome.storage.session.get();
 
   let tab: chrome.tabs.Tab | undefined;
@@ -259,8 +303,8 @@ chrome.commands.onCommand.addListener(async (command: string) => {
           files: ["/css/content.css"],
         });
 
-        contentTab = tab;
-        chrome.tabs.sendMessage(tab.id, { action: "capture" });
+        await setContentTabId(tab.id);
+        sendTabMessageSafe(tab.id, { action: "capture" });
       }
       break;
 
@@ -276,7 +320,7 @@ chrome.commands.onCommand.addListener(async (command: string) => {
           files: ["/css/content.css"],
         });
 
-        contentTab = tab;
+        await setContentTabId(tab.id);
 
         const siteName = await getSiteName();
         const entries = await EntryStorage.get();
@@ -291,7 +335,7 @@ chrome.commands.onCommand.addListener(async (command: string) => {
             entry.code !== CodeState.Encrypted &&
             entry.code !== CodeState.Invalid
           ) {
-            chrome.tabs.sendMessage(tab.id, {
+            sendTabMessageSafe(tab.id, {
               action: "pastecode",
               code: matchedEntries[0].code,
             });
@@ -303,10 +347,7 @@ chrome.commands.onCommand.addListener(async (command: string) => {
     default:
       break;
   }
-
-  // https://stackoverflow.com/a/56483156
-  return true;
-});
+}
 
 async function setAutolock() {
   const enforcedAutolock = Number(
@@ -330,51 +371,67 @@ async function setAutolock() {
   }
 }
 
-async function updateContextMenu() {
-  chrome.permissions.contains(
-    {
-      permissions: ["contextMenus"],
-    },
-    (result) => {
-      if (result) {
-        if (UserSettings.items.enableContextMenu === true) {
-          chrome.contextMenus.removeAll();
-          chrome.contextMenus.create({
-            id: "otpContextMenu",
-            title: chrome.i18n.getMessage("extName"),
-            contexts: ["all"],
-          });
-          chrome.contextMenus.onClicked.addListener((info, tab) => {
-            let popupUrl = "view/popup.html?popup=true";
-            if (tab && tab.url && tab.title) {
-              popupUrl +=
-                "&url=" +
-                encodeURIComponent(tab.url) +
-                "&title=" +
-                encodeURIComponent(tab.title);
-            }
-            let windowType;
-            if (isFirefox) {
-              windowType = "detached_panel";
-            } else {
-              windowType = "panel";
-            }
-            chrome.windows.create({
-              url: chrome.runtime.getURL(popupUrl),
-              type: windowType as chrome.windows.createTypeEnum,
-              height: 400,
-              width: 320,
-            });
-
-            // https://stackoverflow.com/a/56483156
-            return true;
-          });
-        } else {
-          chrome.contextMenus.removeAll();
-        }
-      }
-    }
-  );
+function handleContextMenuClick(
+  _info: chrome.contextMenus.OnClickData,
+  tab?: chrome.tabs.Tab
+) {
+  let popupUrl = "view/popup.html?popup=true";
+  if (tab && tab.url && tab.title) {
+    popupUrl +=
+      "&url=" +
+      encodeURIComponent(tab.url) +
+      "&title=" +
+      encodeURIComponent(tab.title);
+  }
+  const windowType = isFirefox ? "detached_panel" : "panel";
+  chrome.windows.create({
+    url: chrome.runtime.getURL(popupUrl),
+    type: windowType as chrome.windows.createTypeEnum,
+    height: 400,
+    width: 320,
+  });
 }
 
-updateContextMenu();
+function ensureContextMenuListener() {
+  if (
+    chrome.contextMenus?.onClicked &&
+    !chrome.contextMenus.onClicked.hasListener(handleContextMenuClick)
+  ) {
+    chrome.contextMenus.onClicked.addListener(handleContextMenuClick);
+  }
+}
+
+// Register top-level synchronously when optional contextMenus permission is already granted
+ensureContextMenuListener();
+
+chrome.runtime.onInstalled.addListener(() => {
+  void updateContextMenu();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  void updateContextMenu();
+});
+
+async function updateContextMenu() {
+  await UserSettings.updateItems();
+  const hasPermission = await chrome.permissions.contains({
+    permissions: ["contextMenus"],
+  });
+  if (!hasPermission || !chrome.contextMenus) {
+    return;
+  }
+
+  ensureContextMenuListener();
+
+  await new Promise<void>((resolve) => {
+    chrome.contextMenus.removeAll(() => resolve());
+  });
+
+  if (UserSettings.items.enableContextMenu === true) {
+    chrome.contextMenus.create({
+      id: "otpContextMenu",
+      title: chrome.i18n.getMessage("extName"),
+      contexts: ["all"],
+    });
+  }
+}
