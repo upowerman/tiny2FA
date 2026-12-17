@@ -616,9 +616,11 @@ export class Accounts implements Module {
           state: ActionContext<AccountsState, object>,
           newStorageLocation: string
         ) => {
+          const currentLocation =
+            UserSettings.items.storageLocation || StorageLocation.Sync;
           // sync => local
           if (
-            UserSettings.items.storageLocation === StorageLocation.Sync &&
+            currentLocation === StorageLocation.Sync &&
             newStorageLocation === StorageLocation.Local
           ) {
             const syncData = await chrome.storage.sync.get();
@@ -642,7 +644,7 @@ export class Accounts implements Module {
             }
             // local => sync
           } else if (
-            UserSettings.items.storageLocation === StorageLocation.Local &&
+            currentLocation === StorageLocation.Local &&
             newStorageLocation === StorageLocation.Sync
           ) {
             const localData = await chrome.storage.local.get();

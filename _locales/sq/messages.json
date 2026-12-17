@@ -1,10 +1,10 @@
 {
   "extName": {
-    "message": "Autentifikuesi",
+    "message": "Tiny2FA Authenticator",
     "description": "Extension Name."
   },
   "extShortName": {
-    "message": "Autentifikuesi",
+    "message": "Tiny2FA",
     "description": "Extension Short Name."
   },
   "extDesc": {

@@ -30,7 +30,8 @@ const insightsData: AdvisorInsightInterface[] = [
     ),
     validation: async () => {
       await UserSettings.updateItems();
-      const storageArea = UserSettings.items.storageLocation;
+      const storageArea =
+        UserSettings.items.storageLocation || StorageLocation.Sync;
       return storageArea !== StorageLocation.Sync;
     },
   },

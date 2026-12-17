@@ -1,54 +1,26 @@
-# Authenticator [![Build Status](https://travis-ci.com/Authenticator-Extension/Authenticator.svg?branch=dev)](https://travis-ci.com/Authenticator-Extension/Authenticator) [![Crowdin](https://d322cqt584bo4o.cloudfront.net/authenticator-firefox/localized.svg)](https://crowdin.com/project/authenticator-firefox) <img align="right" width="100" height="100" src="https://github.com/Authenticator-Extension/Authenticator/raw/dev/images/icon.svg">
+# Tiny2FA
 
-> Authenticator generates 2-Step Verification codes in your browser.
+Tiny2FA 是一个轻量、纯离线运行的 Microsoft Edge 2FA 双重验证浏览器扩展，基于开源项目 [Authenticator-Extension/Authenticator](https://github.com/Authenticator-Extension/Authenticator)（MIT 协议）进行精简改造与二次开发。
 
-## Available for Chrome, Firefox, and Microsoft Edge
+## 核心特性
 
-[<img src="https://raw.githubusercontent.com/wiki/Authenticator-Extension/Authenticator/readme-images/chrome-web-store.png" title="Chrome Web Store" width="170" height="48" />](https://chrome.google.com/webstore/detail/authenticator/bhghoamapcdpbohphigoooaddinpkbai) [<img src="https://raw.githubusercontent.com/wiki/Authenticator-Extension/Authenticator/readme-images/firefox-add-ons.png" title="Firefox Add-ons" width="170" height="48" />](https://addons.mozilla.org/en-US/firefox/addon/auth-helper?src=external-github) [<img src="https://raw.githubusercontent.com/wiki/Authenticator-Extension/Authenticator/readme-images/microsoft-store.png" title="Microsoft Store" height="48">](https://microsoftedge.microsoft.com/addons/detail/ocglkepbibnalbgmbachknglpdipeoio)
+- **保留原版顺手体验**：支持 TOTP / HOTP / Steam / Battle.net 验证码生成、一键复制、网页扫码（`activeTab` + `scripting`）、手动添加、`otpauth://` 与 Google Authenticator 迁移二维码导入。
+- **纯离线零外部请求**：彻底移除 Google Drive / Dropbox / OneDrive 第三方网盘备份、OAuth2 授权与 Google 时间同步请求，收紧 `content_security_policy`，不发起任何外部网络请求。
+- **Edge 原生账户同步**：默认开启 `chrome.storage.sync`，登录同一 Microsoft Edge 账户（开启扩展同步）即可自动同步加密后的 2FA 数据。
+- **主密码加密与自动锁定**：支持 Argon2 + AES 本地主密码加密及定时自动锁定（`alarms`）。
+- **本地备份导入导出**：100% 兼容原版 `Authenticator: 2FA Client` v8.0.1 导出的明文与加密 JSON / `otpauth://` 备份文件，并修复了开启主密码加密（`EncOTPStorage`）时导出非加密备份条目可能不完整的问题。
 
+## 构建方法
 
-### Safari Edition
-
-A Safari edition of Authenticator is available on the App Store. We do not provide official support for the Safari edition.
-
-[<img width="150" alt="Download on the App Store" src="https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg"/>](https://apps.apple.com/us/app/authen/id1602945200?mt=12)
-
-## Build Setup
-
-``` bash
-# install development dependencies
+```bash
 npm install
-# compile
-npm run [chrome, firefox, prod]
+npm run edge
 ```
 
-To reproduce a build:
+构建产物位于 `./edge/` 目录，也可运行 `npm run prod` 生成完整生产产物至 `./release/`。
 
-``` bash
-npm ci
-npm run prod
-```
+## 开源协议与致谢
 
-To reproduce a build for Safari, please follow contribution guidance in [Authenticator-Extension/Authen](https://github.com/Authenticator-Extension/Authen#how-to-contribute)
+本项目遵循 [MIT License](./LICENSE) 开源，完整保留原作者版权声明。
 
-## Development (Chrome)
-
-``` bash
-# install development dependencies
-npm install
-# compiles the Chrome extension to the `./test/chrome` directory
-npm run dev:chrome
-# load the unpacked extension from the `./test/chrome/ directory in Chrome
-```
-
-Note that Windows users should download a tool like [Git Bash](https://git-scm.com/download/win) or [Cygwin](http://cygwin.com/) to build.
-
-## Acknowledgment
-
-We would like to extend our heartfelt thanks to Laurent, the Chief Information Security Officer (CISO) of the University of Luxembourg, for the invaluable support and contribution to this project. During the development process, the CISO team provided critical security recommendations that helped us identify and address potential vulnerabilities, significantly enhancing the security and reliability of the project.
-
-We especially want to acknowledge the University of Luxembourg's information security team for their selfless contribution, which not only facilitated the progress of this project but also had a positive impact on the broader open-source community. We recognize that the success of open-source software depends heavily on collaboration and support from various stakeholders, and the involvement of the University of Luxembourg has allowed us to offer a more secure and dependable product to a wider audience.
-
-We understand that while open-source software is free, maintaining and improving these projects requires significant resources. The University of Luxembourg’s information security team has demonstrated their strong commitment to the open-source community, contributing not just within their university but to users and developers globally. We hope this acknowledgment will help them continue to secure the support and resources necessary to further advance open-source initiatives.
-
-Once again, we express our sincere gratitude to the University of Luxembourg's CISO team for their valuable advice and assistance.
+- 上游项目：[Authenticator-Extension/Authenticator](https://github.com/Authenticator-Extension/Authenticator)（Copyright (c) 2017 Authenticator Extension）

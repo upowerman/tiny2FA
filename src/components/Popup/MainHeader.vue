@@ -31,18 +31,6 @@
       </div>
       <div
         class="icon"
-        id="i-sync"
-        v-bind:style="{
-          left: !!defaultEncryption ? '70px' : '45px',
-        }"
-        v-show="
-          (dropboxToken || driveToken || oneDriveToken) && !style.isEditing
-        "
-      >
-        <IconSync />
-      </div>
-      <div
-        class="icon"
         id="i-qr"
         v-bind:title="i18n.add_qr"
         v-show="!style.isEditing"
@@ -74,12 +62,11 @@
 <script lang="ts">
 import Vue from "vue";
 import { mapState } from "vuex";
-import { getCurrentTab, okToInjectContentScript } from "../../utils";
+import { startTabQrCapture } from "../../utils";
 
 // Icons
 import IconCog from "../../../svg/cog.svg";
 import IconLock from "../../../svg/lock.svg";
-import IconSync from "../../../svg/sync.svg";
 import IconScan from "../../../svg/scan.svg";
 import IconPencil from "../../../svg/pencil.svg";
 import IconCheck from "../../../svg/check.svg";
@@ -89,7 +76,6 @@ import { isFirefox } from "../../browser";
 const computedPrototype = [
   mapState("style", ["style"]),
   mapState("accounts", ["defaultEncryption"]),
-  mapState("backup", ["driveToken", "dropboxToken", "oneDriveToken"]),
 ];
 
 let computed = {};
@@ -158,45 +144,22 @@ export default Vue.extend({
         return;
       }
 
-      const tab = await getCurrentTab();
-      // Insert content script
-      if (okToInjectContentScript(tab)) {
-        await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          files: ["/dist/content.js"],
-        });
-        await chrome.scripting.insertCSS({
-          target: { tabId: tab.id },
-          files: ["/css/content.css"],
-        });
-
-        if (tab.url?.startsWith("file:")) {
-          if (
-            await this.$store.dispatch(
-              "notification/confirm",
-              this.i18n.capture_local_file_failed
-            )
-          ) {
-            window.open("import.html?QrImport", "_blank");
-            return;
-          }
-        }
-
-        chrome.runtime.sendMessage({ action: "updateContentTab", data: tab });
-        chrome.tabs.sendMessage(tab.id, { action: "capture" }, (result) => {
-          if (result !== "beginCapture") {
-            this.$store.commit("notification/alert", this.i18n.capture_failed);
-          } else {
-            window.close();
-          }
-        });
-      }
+      await startTabQrCapture({
+        onAlert: (msg) => this.$store.commit("notification/alert", msg),
+        onConfirmLocalFile: () =>
+          this.$store.dispatch(
+            "notification/confirm",
+            this.i18n.capture_local_file_failed
+          ),
+        unsupportedMessage:
+          this.i18n.capture_unsupported_page || this.i18n.capture_failed,
+        captureFailedMessage: this.i18n.capture_failed,
+      });
     },
   },
   components: {
     IconCog,
     IconLock,
-    IconSync,
     IconScan,
     IconPencil,
     IconCheck,

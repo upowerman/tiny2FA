@@ -1,14 +1,14 @@
 {
   "extName": {
-    "message": "Authenticator",
+    "message": "Tiny2FA Authenticator",
     "description": "Extension Name."
   },
   "extShortName": {
-    "message": "Authenticator",
+    "message": "Tiny2FA",
     "description": "Extension Short Name."
   },
   "extDesc": {
-    "message": "Authenticator generates two-factor authentication codes in your browser.",
+    "message": "Tiny2FA generates two-factor authentication codes in your browser.",
     "description": "Extension Description."
   },
   "added": {
@@ -192,6 +192,10 @@
   "capture_local_file_failed": {
     "message": "Are you trying to scan QR code from a local file? Use Import QR Image Backup instead.",
     "description": "Import QR image backup instead of scan local image"
+  },
+  "capture_unsupported_page": {
+    "message": "Cannot scan QR code on this page. Please switch to a normal webpage or use Import QR Image.",
+    "description": "Cannot inject capture script on current tab"
   },
   "based_on_time": {
     "message": "Time Based",
@@ -489,7 +493,7 @@
     "message": "Grants write-only access to the clipboard to copy codes to clipboard when you click on the account."
   },
   "permission_context_menus": {
-    "message": "Adds Authenticator to context menu."
+    "message": "Adds Tiny2FA to context menu."
   },
   "permission_sync_clock": {
     "message": "Allows clock sync with Google."

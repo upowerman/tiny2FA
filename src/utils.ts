@@ -150,13 +150,62 @@ interface TabWithIdAndURL extends chrome.tabs.Tab {
 }
 
 export function okToInjectContentScript(
-  tab: chrome.tabs.Tab
+  tab?: chrome.tabs.Tab
 ): tab is TabWithIdAndURL {
-  return (
-    tab.id !== undefined &&
-    tab.url !== undefined &&
-    (tab.url.startsWith("https://") ||
-      tab.url.startsWith("http://") ||
-      tab.url.startsWith("file://"))
+  return Boolean(
+    tab &&
+      tab.id !== undefined &&
+      tab.url !== undefined &&
+      (tab.url.startsWith("https://") ||
+        tab.url.startsWith("http://") ||
+        tab.url.startsWith("file://"))
   );
+}
+
+/**
+ * Inject content script into the active tab and start QR capture overlay.
+ * Reports user-visible errors via callbacks instead of failing silently on
+ * browser-internal or restricted pages.
+ */
+export async function startTabQrCapture(options: {
+  onAlert: (message: string) => void;
+  onConfirmLocalFile: () => Promise<boolean>;
+  unsupportedMessage: string;
+  captureFailedMessage: string;
+}): Promise<void> {
+  const tab = await getCurrentTab();
+  if (!okToInjectContentScript(tab)) {
+    options.onAlert(options.unsupportedMessage);
+    return;
+  }
+
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ["/dist/content.js"],
+    });
+    await chrome.scripting.insertCSS({
+      target: { tabId: tab.id },
+      files: ["/css/content.css"],
+    });
+  } catch (error) {
+    console.warn("Failed to inject capture script:", error);
+    if (tab.url.startsWith("file:")) {
+      if (await options.onConfirmLocalFile()) {
+        window.open("import.html?QrImport", "_blank");
+      }
+      return;
+    }
+    options.onAlert(options.unsupportedMessage);
+    return;
+  }
+
+  chrome.runtime.sendMessage({ action: "updateContentTab", data: tab });
+  chrome.tabs.sendMessage(tab.id, { action: "capture" }, (result) => {
+    if (chrome.runtime.lastError || result !== "beginCapture") {
+      options.onAlert(options.captureFailedMessage);
+    } else {
+      window.close();
+    }
+  });
 }

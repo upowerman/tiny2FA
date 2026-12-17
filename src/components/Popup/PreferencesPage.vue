@@ -156,7 +156,8 @@ export default Vue.extend({
     UserSettings.updateItems().then(() => {
       this.newStorageLocation =
         this.$store.state.menu.storageArea ||
-        UserSettings.items.storageLocation;
+        UserSettings.items.storageLocation ||
+        "sync";
     });
   },
   methods: {

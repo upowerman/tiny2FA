@@ -1,10 +1,10 @@
 {
   "extName": {
-    "message": "Удостоверител",
+    "message": "Tiny2FA Authenticator",
     "description": "Extension Name."
   },
   "extShortName": {
-    "message": "Удостоверяване",
+    "message": "Tiny2FA",
     "description": "Extension Short Name."
   },
   "extDesc": {

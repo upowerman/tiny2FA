@@ -5,21 +5,8 @@ export enum StorageLocation {
 
 interface UserSettingsData {
   // local settings
-  driveEncrypted?: boolean;
-  driveFolder?: string;
-  driveRefreshToken?: string;
-  driveRevoked?: boolean;
-  driveToken?: string;
-  dropboxEncrypted?: boolean;
-  dropboxRevoked?: boolean;
-  dropboxToken?: string;
   lastRemindingBackupTime?: number;
   offset?: number;
-  oneDriveBusiness?: boolean;
-  oneDriveEncrypted?: boolean;
-  oneDriveRevoked?: boolean;
-  oneDriveRefreshToken?: string;
-  oneDriveToken?: string;
   storageLocation?: StorageLocation;
 
   // syncable settings
@@ -35,21 +22,8 @@ interface UserSettingsData {
 
 // Maybe we can have a better way to define this
 const LocalUserSettingsDataKeys = [
-  "driveEncrypted",
-  "driveFolder",
-  "driveRefreshToken",
-  "driveRevoked",
-  "driveToken",
-  "dropboxEncrypted",
-  "dropboxRevoked",
-  "dropboxToken",
   "lastRemindingBackupTime",
   "offset",
-  "oneDriveBusiness",
-  "oneDriveEncrypted",
-  "oneDriveRevoked",
-  "oneDriveRefreshToken",
-  "oneDriveToken",
   "storageLocation",
 ];
 
@@ -85,7 +59,8 @@ export class UserSettings {
 
   static async commitItems() {
     const storageLocation =
-      UserSettings.items.storageLocation || StorageLocation.Local;
+      UserSettings.items.storageLocation || StorageLocation.Sync;
+    UserSettings.items.storageLocation = storageLocation;
 
     if (storageLocation === StorageLocation.Local) {
       await chrome.storage[storageLocation].set({
@@ -116,7 +91,7 @@ export class UserSettings {
       StorageLocation.Local
     );
     const storageLocation =
-      localSettings.storageLocation || StorageLocation.Local;
+      localSettings.storageLocation || StorageLocation.Sync;
 
     const location = LocalUserSettingsDataKeys.includes(key)
       ? StorageLocation.Local
@@ -161,7 +136,7 @@ export class UserSettings {
       StorageLocation.Local
     );
     const storageLocation =
-      localSettings.storageLocation || StorageLocation.Local;
+      localSettings.storageLocation || StorageLocation.Sync;
 
     if (storageLocation === StorageLocation.Local) {
       return localSettings;
@@ -174,35 +149,14 @@ export class UserSettings {
   }
 }
 
-type BooleanOption =
-  | "autofill"
-  | "driveEncrypted"
-  | "driveRevoked"
-  | "dropboxEncrypted"
-  | "dropboxRevoked"
-  | "enableContextMenu"
-  | "oneDriveBusiness"
-  | "oneDriveEncrypted"
-  | "oneDriveRevoked"
-  | "smartFilter";
+type BooleanOption = "autofill" | "enableContextMenu" | "smartFilter";
 
 type NumberOption = "autolock" | "lastRemindingBackupTime" | "offset" | "zoom";
 
 type JSONOption = "advisorIgnoreList";
 
 function isBooleanOption(key: string): key is BooleanOption {
-  return [
-    "autofill",
-    "driveEncrypted",
-    "driveRevoked",
-    "dropboxEncrypted",
-    "dropboxRevoked",
-    "enableContextMenu",
-    "oneDriveBusiness",
-    "oneDriveEncrypted",
-    "oneDriveRevoked",
-    "smartFilter",
-  ].includes(key);
+  return ["autofill", "enableContextMenu", "smartFilter"].includes(key);
 }
 
 function isNumberOption(key: string): key is NumberOption {

@@ -14,7 +14,7 @@
 </template>
 <script lang="ts">
 import Vue from "vue";
-import { getCurrentTab, okToInjectContentScript } from "../../utils";
+import { startTabQrCapture } from "../../utils";
 export default Vue.extend({
   methods: {
     showInfo(page: string) {
@@ -31,27 +31,17 @@ export default Vue.extend({
         return;
       }
 
-      // Insert content script
-      const tab = await getCurrentTab();
-      if (okToInjectContentScript(tab)) {
-        await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          files: ["/dist/content.js"],
-        });
-        await chrome.scripting.insertCSS({
-          target: { tabId: tab.id },
-          files: ["/css/content.css"],
-        });
-
-        chrome.runtime.sendMessage({ action: "updateContentTab", data: tab });
-        chrome.tabs.sendMessage(tab.id, { action: "capture" }, (result) => {
-          if (result !== "beginCapture") {
-            this.$store.commit("notification/alert", this.i18n.capture_failed);
-          } else {
-            window.close();
-          }
-        });
-      }
+      await startTabQrCapture({
+        onAlert: (msg) => this.$store.commit("notification/alert", msg),
+        onConfirmLocalFile: () =>
+          this.$store.dispatch(
+            "notification/confirm",
+            this.i18n.capture_local_file_failed
+          ),
+        unsupportedMessage:
+          this.i18n.capture_unsupported_page || this.i18n.capture_failed,
+        captureFailedMessage: this.i18n.capture_failed,
+      });
     },
   },
 });

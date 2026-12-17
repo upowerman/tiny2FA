@@ -1,9 +1,9 @@
 {
-  "name": "authenticator-extension",
-  "version": "0.1.0",
-  "description": "Authenticator generates 2-Step Verification codes in your browser.",
+  "name": "tiny2fa",
+  "version": "1.0.0",
+  "description": "Tiny2FA generates 2-Step Verification codes in your browser.",
   "scripts": {
-    "compile": "bash scripts/build.sh firefox",
+    "compile": "bash scripts/build.sh edge",
     "dev:chrome": "npm run pretest && webpack --config ./webpack.watch.js",
     "chrome": "bash scripts/build.sh chrome",
     "firefox": "bash scripts/build.sh firefox",
@@ -14,14 +14,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Authenticator-Extension/Authenticator.git"
+    "url": "git+https://github.com/upowerman/tiny2FA.git"
   },
-  "author": "Authenticator Extension",
+  "author": "upowerman",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/Authenticator-Extension/Authenticator/issues"
+    "url": "https://github.com/upowerman/tiny2FA/issues"
   },
-  "homepage": "https://github.com/Authenticator-Extension/Authenticator#readme",
+  "homepage": "https://github.com/upowerman/tiny2FA#readme",
   "devDependencies": {
     "@types/argon2-browser": "^1.18.1",
     "@types/chai": "^4.2.14",
