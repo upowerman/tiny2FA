@@ -4,11 +4,13 @@
 
 # Tiny2FA Authenticator
 
-**轻量、纯离线运行的现代 MV3 双重验证（2FA / OTP）浏览器扩展**
+**A lightweight, 100% offline MV3 two-factor authentication (2FA / OTP) browser extension**
 
-支持 Edge / Chrome / Firefox · 100% 原生 Web Crypto · 零外部网络请求 · 支持浏览器账号跨设备同步
+Edge / Chrome / Firefox · Native Web Crypto · Zero Network Requests · Browser Profile Sync
 
-[![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge%20Add--ons-立即安装-0078D7?style=flat-square&logo=microsoftedge&logoColor=white)](https://microsoftedge.microsoft.com/addons/detail/tiny2fa-authenticator/jpcokajaijlillgnidchnfgmacailjem)
+**English** | [简体中文](./README.zh-CN.md)
+
+[![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge%20Add--ons-Install-0078D7?style=flat-square&logo=microsoftedge&logoColor=white)](https://microsoftedge.microsoft.com/addons/detail/tiny2fa-authenticator/jpcokajaijlillgnidchnfgmacailjem)
 [![GitHub Release](https://img.shields.io/github/v/release/upowerman/tiny2FA?style=flat-square&label=Release&color=0ea5e9)](https://github.com/upowerman/tiny2FA/releases/latest)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3%20%C2%B7%20100%25%20Offline-10b981?style=flat-square)](./wxt.config.ts)
 [![License: MIT](https://img.shields.io/badge/License-MIT-slate?style=flat-square)](./LICENSE)
@@ -17,115 +19,115 @@
 
 ---
 
-## 安装使用
+## Installation
 
-### 1. Microsoft Edge 商店（推荐）
+### 1. Microsoft Edge Add-ons (Recommended)
 
-前往 Microsoft Edge Add-ons 官方页面直接安装，后续支持自动更新：
+Install directly from the official Microsoft Edge Add-ons store for automatic updates:
 
-👉 **[安装 Tiny2FA Authenticator（Microsoft Edge Add-ons）](https://microsoftedge.microsoft.com/addons/detail/tiny2fa-authenticator/jpcokajaijlillgnidchnfgmacailjem)**
+👉 **[Install Tiny2FA Authenticator on Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/tiny2fa-authenticator/jpcokajaijlillgnidchnfgmacailjem)**
 
-### 2. Chrome / Firefox / 离线包安装
+### 2. Chrome / Firefox / Manual Packages
 
-前往 [GitHub Releases](https://github.com/upowerman/tiny2FA/releases/latest) 下载对应浏览器构建包：
+Download prebuilt archives from [GitHub Releases](https://github.com/upowerman/tiny2FA/releases/latest):
 
-- **Edge / Chrome**：下载 `tiny2fa-*-edge.zip` 或 `tiny2fa-*-chrome.zip`，解压后在 `edge://extensions` / `chrome://extensions` 开启 **开发者模式**，点击 **加载解压缩的扩展** 导入。
-- **Firefox（MV3）**：下载 `tiny2fa-*-firefox.zip`，在 `about:debugging#/runtime/this-firefox` 中作为临时附加组件加载调试，或自行打包签名。
-
----
-
-## 为什么做 Tiny2FA
-
-许多传统 2FA 浏览器扩展要么长期停更、背负老旧 MV2 补丁与第三方加密库包袱，要么功能过度膨胀、接入第三方网盘 OAuth 并申请广泛的域名权限。
-
-Tiny2FA 专注于一件事：**在不引入任何外部网络请求的前提下，提供轻量、安全、顺手且支持换机同步的日常 2FA 体验。**
+- **Edge / Chrome**: Download `tiny2fa-*-edge.zip` or `tiny2fa-*-chrome.zip`, extract it, open `edge://extensions` or `chrome://extensions`, enable **Developer mode**, and click **Load unpacked**.
+- **Firefox (MV3)**: Download `tiny2fa-*-firefox.zip` and load it via `about:debugging#/runtime/this-firefox` for temporary debugging, or sign it for permanent distribution.
 
 ---
 
-## 核心特性
+## Why Tiny2FA
 
-- **多协议 OTP 生成**
-  - 支持 **TOTP**（基于时间）、**HOTP**（基于计数器）、**Hex**、**HHex**、**Steam Guard** 与 **Battle.net**，严格遵循 RFC 4226 / RFC 6238 标准。
-- **浏览器账号原生跨设备同步**
-  - 无需第三方网盘或自建服务器，支持在 **本地存储（`local`）** 与 **浏览器账号同步（`sync`）** 之间一键安全迁移；登录同一 Edge / Chrome 账号即可在不同电脑间自动同步数据。
-- **原生 Web Crypto 保管库加密（v4）**
-  - 全部密码学运算基于浏览器原生 `crypto.subtle`：`PBKDF2-HMAC-SHA256`（600,000 次迭代）+ 每条记录独立随机 12 字节 IV 的 `AES-256-GCM` 认证加密。
-  - 会话密钥仅存于内存级 `chrome.storage.session`，配合 `alarms` 实现空闲自动锁库，并贯彻 **Fail-Closed** 原则——锁定状态下拒绝一切明文降级写入与未解锁导入。
-- **严格纯离线与最小权限边界**
-  - 零外部网络请求，严禁 `host_permissions`、`oauth2`、`identity`、`sandbox` 及 `unsafe-eval` / `wasm-unsafe-eval`。
-  - 仅在用户主动触发网页扫码或自动填充时，通过 `activeTab` + `scripting` 按需注入当前页面，不读写宿主页面存储。
-- **全通道导入与备份**
-  - 支持**网页框选扫码**、**本地二维码图片批量导入**、**Google Authenticator 迁移二维码 / `otpauth-migration://`**、**标准 `otpauth://` 文本**，以及 **Tiny2FA v4 加密 JSON / 兼容明文 JSON** 导入导出。
-- **细节体验与多语言**
-  - 支持 **浅色 / 深色 / 跟随系统 / 紧凑** 模式；基于标签边界的域名防绕过匹配（杜绝 `evil-github.com` 子串误匹配）；支持快捷键（`scan-qr`、`autofill`）、一键复制、自动填充、置顶与二维码分享。
-  - 内置 **简体中文（`zh_CN`）**、**繁体中文（`zh_TW`）** 与 **英文（`en`）** 完整界面本地化。
+Many legacy 2FA browser extensions are either unmaintained—carrying heavy MV2 compatibility shims and third-party crypto bundles—or bloated with cloud drive OAuth integrations and broad website permissions.
+
+Tiny2FA focuses on doing one thing well: **providing a fast, lightweight, strictly offline, and cross-device-syncable 2FA experience with zero external network calls.**
 
 ---
 
-## 架构概览
+## Key Features
 
-项目遵循严格的单向依赖分层（详见 [AGENTS.md](./AGENTS.md)）：
+- **Multi-Protocol OTP Generation**
+  - Supports **TOTP** (time-based), **HOTP** (counter-based), **Hex**, **HHex**, **Steam Guard**, and **Battle.net**, following RFC 4226 and RFC 6238.
+- **Native Browser Profile Sync**
+  - No third-party cloud drives or custom sync servers required. Switch seamlessly between **local storage (`local`)** and **browser profile sync (`sync`)** with one-click safe migration across devices signed into the same Edge / Chrome account.
+- **Native Web Crypto Vault (v4)**
+  - 100% powered by browser-native `crypto.subtle`: `PBKDF2-HMAC-SHA256` (600,000 iterations) and `AES-256-GCM` authenticated encryption with a unique 12-byte random IV per record.
+  - Session keys stay in memory-only `chrome.storage.session` with `alarms`-based auto-lock and strict **Fail-Closed** semantics—never downgrading to plaintext or permitting imports while locked.
+- **Strict Offline & Minimal Permissions**
+  - Zero external network requests; no `host_permissions`, `oauth2`, `identity`, `sandbox`, `unsafe-eval`, or `wasm-unsafe-eval`.
+  - Uses `activeTab` + `scripting` on demand only when you trigger QR capture or autofill, without reading or mutating host page storage.
+- **Full Import & Backup Channels**
+  - Add or restore accounts via **on-page QR region capture**, **batch QR image upload**, **Google Authenticator `otpauth-migration://`**, **standard `otpauth://` URIs**, and **Tiny2FA v4 encrypted JSON / compatible plain JSON** backups.
+- **Polished UX & Localization**
+  - **Light / Dark / System / Compact** themes; label-boundary domain matching (preventing substring spoofing such as `evil-github.com`); keyboard shortcuts (`scan-qr`, `autofill`), one-click copy, autofill, account pinning, and QR sharing.
+  - Localized in **English (`en`)**, **Simplified Chinese (`zh_CN`)**, and **Traditional Chinese (`zh_TW`)**.
+
+---
+
+## Architecture
+
+Tiny2FA enforces strict unidirectional layering (see [AGENTS.md](./AGENTS.md)):
 
 ```text
 src/
-├── core/                  # 纯域层（零 chrome / browser / wxt / DOM 依赖）
-│   ├── otp.ts             # TOTP / HOTP / Steam / Battle.net / Hex 算法
-│   ├── crypto.ts          # PBKDF2-SHA256 (600k) + AES-256-GCM 认证加解密
-│   ├── otpauth.ts         # otpauth:// URI 解析与序列化
-│   ├── migration.ts       # Google Authenticator otpauth-migration:// Protobuf 解码
-│   ├── domain.ts          # 域名标签边界防绕过匹配
-│   └── backup.ts          # v4 加密 / 明文 JSON 备份 Valibot Schema 校验
-├── platform/              # 扩展平台适配层（storage / messages / tabs / i18n）
-├── entrypoints/           # MV3 入口（background.ts / content-capture.ts / popup / import / options / permissions）
-└── ui/                    # React 19 + Tailwind CSS v4 组件与 Zustand 状态管理
+├── core/                  # Pure domain layer (zero chrome / browser / wxt / DOM imports)
+│   ├── otp.ts             # TOTP / HOTP / Steam / Battle.net / Hex generators
+│   ├── crypto.ts          # PBKDF2-SHA256 (600k) + AES-256-GCM vault encryption
+│   ├── otpauth.ts         # otpauth:// URI parser & serializer
+│   ├── migration.ts       # Google Authenticator otpauth-migration:// protobuf decoder
+│   ├── domain.ts          # Boundary-safe hostname matching
+│   └── backup.ts          # v4 encrypted / plain JSON backup schemas via Valibot
+├── platform/              # Extension adapters (storage / messages / tabs / i18n)
+├── entrypoints/           # MV3 entrypoints (background.ts / content-capture.ts / popup / import / options / permissions)
+└── ui/                    # React 19 + Tailwind CSS v4 components & Zustand store
 ```
 
 ---
 
-## 技术栈
+## Tech Stack
 
-| 领域 | 选型 | 说明 |
+| Area | Choice | Notes |
 | :--- | :--- | :--- |
-| **扩展框架** | [WXT](https://wxt.dev/) | Vite 驱动 + 声明式 MV3 Manifest + 多目标打包 / `wxt submit` |
-| **前端界面** | React 19 + TypeScript Strict | 强类型组件、Tailwind CSS v4 样式系统、Zustand 状态管理 |
-| **数据校验** | Valibot | 轻量运行期 Schema 校验与备份解析 |
-| **密码学** | 原生 Web Crypto API | `HMAC-SHA1/256/512`、`PBKDF2-SHA256`、`AES-256-GCM` |
-| **质量门禁** | Biome + Vitest + Playwright | 代码规范、单元测试、MV3 产物安全审计与 12 项真实浏览器 E2E |
+| **Extension Framework** | [WXT](https://wxt.dev/) | Vite-powered MV3 manifest, multi-browser builds & `wxt submit` |
+| **UI & State** | React 19 + TypeScript Strict | Tailwind CSS v4 + Zustand |
+| **Validation** | Valibot | Lightweight runtime schema validation |
+| **Cryptography** | Native Web Crypto API | `HMAC-SHA1/256/512`, `PBKDF2-SHA256`, `AES-256-GCM` |
+| **Quality Gate** | Biome + Vitest + Playwright | Linting, unit tests, MV3 bundle security audit & 12 browser E2E checks |
 
 ---
 
-## 本地开发与验证
+## Development & Verification
 
 ```bash
-# 安装依赖
+# Install dependencies
 npm install
 
-# 启动本地开发模式（Edge HMR，也可使用 dev:chrome / dev:firefox）
+# Start local dev mode (Edge HMR; also supports dev:chrome / dev:firefox)
 npm run dev
 
-# 全量校验门禁：typecheck → biome → vitest → edge 构建 → MV3 安全审计
+# Full verification gate: typecheck -> biome -> vitest -> edge build -> MV3 security audit
 npm run verify
 
-# 启动真实 Chromium 扩展端到端测试（12 项全流程 E2E）
+# Run 12 end-to-end tests in a real Chromium extension context
 npm run test:e2e
 
-# 构建各浏览器生产包与发布压缩包
-npm run build:edge       # 输出至 .output/edge-mv3
-npm run zip:edge         # 生成 .output/tiny2fa-*-edge.zip
-npm run zip:chrome       # 生成 .output/tiny2fa-*-chrome.zip
-npm run zip:firefox      # 生成 .output/tiny2fa-*-firefox.zip
+# Build production bundles and distribution archives
+npm run build:edge       # Output to .output/edge-mv3
+npm run zip:edge         # Generate .output/tiny2fa-*-edge.zip
+npm run zip:chrome       # Generate .output/tiny2fa-*-chrome.zip
+npm run zip:firefox      # Generate .output/tiny2fa-*-firefox.zip
 ```
 
-### 自动化发布流水线
+### Automated Release Pipeline
 
-仓库已配置 [GitHub Actions 发布工作流](./.github/workflows/release.yml)：推送 `v*` 版本标签后，自动执行 `npm run verify`、构建 Edge / Chrome / Firefox 发行包、生成 GitHub Release，并通过 Microsoft Edge Publish API v1.1（`wxt submit`）自动提交商店更新审核。
+The repository includes a [GitHub Actions release workflow](./.github/workflows/release.yml): pushing a `v*` tag automatically runs `npm run verify`, packages Edge / Chrome / Firefox archives, publishes a GitHub Release, and submits the Edge package via the Microsoft Edge Publish API v1.1 (`wxt submit`).
 
 ---
 
-## 延伸阅读
+## Further Reading
 
-- 开发复盘文章：[自己动手写一个轻量 MV3 2FA 扩展：从跨设备同步痛点到自动上架](https://blog.yunitytech.top/post/tiny2fa-offline-mv3-extension-engineering/)
+- Engineering write-up (Chinese): [自己动手写一个轻量 MV3 2FA 扩展：从跨设备同步痛点到自动上架](https://blog.yunitytech.top/post/tiny2fa-offline-mv3-extension-engineering/)
 
-## 开源协议与致谢
+## License & Acknowledgments
 
-本项目基于 [MIT License](./LICENSE) 开源。核心协议兼容性与初始多语言词条灵感来源于上游开源项目 [Authenticator-Extension/Authenticator](https://github.com/Authenticator-Extension/Authenticator)（MIT）。
+Licensed under the [MIT License](./LICENSE). Protocol compatibility and base localization inspiration originate from [Authenticator-Extension/Authenticator](https://github.com/Authenticator-Extension/Authenticator) (MIT).
