@@ -5,71 +5,50 @@ export const LINKS = {
     "https://microsoftedge.microsoft.com/addons/detail/tiny2fa-authenticator/jpcokajaijlillgnidchnfgmacailjem",
   githubRepo: "https://github.com/upowerman/tiny2FA",
   githubReleases: "https://github.com/upowerman/tiny2FA/releases/latest",
-  wxtConfig: "https://github.com/upowerman/tiny2FA/blob/main/wxt.config.ts",
+  githubChangelog: "https://github.com/upowerman/tiny2FA/releases",
   auditScript:
     "https://github.com/upowerman/tiny2FA/blob/main/scripts/audit-bundle.mjs",
-  agentsDoc: "https://github.com/upowerman/tiny2FA/blob/main/AGENTS.md",
 } as const;
 
 export interface Copy {
   nav: {
     features: string;
-    security: string;
     install: string;
     privacy: string;
+    changelog: string;
     installEdge: string;
   };
   hero: {
-    badge: string;
+    eyebrow: string;
     titleLine1: string;
     titleLine2: string;
     subtitle: string;
     primaryCta: string;
     secondaryCta: string;
-    trustLine: string[];
   };
   pillars: {
-    eyebrow: string;
     title: string;
-    items: {
-      title: string;
-      desc: string;
-    }[];
-  };
-  capabilities: {
-    eyebrow: string;
-    title: string;
-    items: {
-      label: string;
-      detail: string;
-    }[];
-  };
-  security: {
-    eyebrow: string;
-    title: string;
-    subtitle: string;
-    compareTitle: string;
-    rows: {
-      feature: string;
-      tiny: string;
-      legacy: string;
-    }[];
-    auditCta: string;
-    archCta: string;
-  };
+    desc: string;
+    meta: string;
+  }[];
   install: {
     eyebrow: string;
     title: string;
-    subtitle: string;
+    edgeBadge: string;
     edgeTitle: string;
-    edgeTag: string;
     edgeDesc: string;
     edgeAction: string;
     zipTitle: string;
-    zipTag: string;
     zipDesc: string;
-    zipSteps: string[];
     zipAction: string;
+    changelogLink: string;
+    auditLink: string;
+    tabs: {
+      id: "edge" | "chrome" | "firefox";
+      label: string;
+      cmd: string;
+      file: string;
+    }[];
   };
   privacy: {
     eyebrow: string;
@@ -91,130 +70,76 @@ export const COPY: Record<Locale, Copy> = {
   zh: {
     nav: {
       features: "特性",
-      security: "安全",
       install: "安装",
       privacy: "隐私",
+      changelog: "更新日志",
       installEdge: "Edge 安装",
     },
     hero: {
-      badge: "Manifest V3 · 纯离线 · 原生 Web Crypto",
-      titleLine1: "把双重验证留在本地，",
+      eyebrow: "v2.1.5 · Manifest V3 · 100% 纯离线",
+      titleLine1: "纯粹的离线 2FA，",
       titleLine2: "轻得像浏览器本身。",
       subtitle:
-        "零外部网络请求、无全站域名权限、不绑定第三方网盘。依托原生 crypto.subtle 加密与浏览器账号同步，安静守护每一次登录。",
+        "零外部网络请求、无全站域名权限、不绑定第三方网盘。依托原生 Web Crypto 加密与浏览器账号同步，安静守护每一次登录。",
       primaryCta: "添加到 Microsoft Edge",
-      secondaryCta: "Chrome / Firefox 离线包",
-      trustLine: [
-        "0 外部请求",
-        "600k PBKDF2 + AES-GCM",
-        "~769 KB 极致轻量",
-        "MIT 开源",
-      ],
+      secondaryCta: "下载 Chrome / Firefox 包",
     },
-    pillars: {
-      eyebrow: "设计哲学",
-      title: "少即是多，克制才有安全边界",
-      items: [
-        {
-          title: "彻底离线，零追踪",
-          desc: "不引入统计、遥测或第三方网盘 SDK，无 host_permissions，F12 Network 面板永远零请求。",
-        },
-        {
-          title: "浏览器原生跨设备同步",
-          desc: "在 local 与 sync 存储间一键切换。登录同一 Edge / Chrome 账号，即可安全完成换机同步。",
-        },
-        {
-          title: "Fail-Closed 原生保险库",
-          desc: "600,000 次 PBKDF2-SHA256 与 AES-256-GCM 认证加密；未解锁状态下拒绝一切明文降级写入。",
-        },
-      ],
-    },
-    capabilities: {
-      eyebrow: "完整工作流",
-      title: "日常高频场景，一步到位",
-      items: [
-        {
-          label: "网页框选扫码",
-          detail:
-            "兼容 Radix / 原生 dialog 等复杂模态弹窗，拖拽即识别，不误关页面窗口。",
-        },
-        {
-          label: "全通道迁移",
-          detail:
-            "支持 Google Authenticator 迁移码、标准 otpauth://、图片及 v4 加密 JSON。",
-        },
-        {
-          label: "多协议支持",
-          detail:
-            "严格遵循 RFC 4226 / 6238，支持 TOTP、HOTP、Hex、Steam Guard 与 Battle.net。",
-        },
-        {
-          label: "快捷高效",
-          detail:
-            "全局快捷键扫码 / 自动填码、置顶排序、浅色 / 深色 / 紧凑模式与三语界面。",
-        },
-      ],
-    },
-    security: {
-      eyebrow: "可验证的安全",
-      title: "防钓鱼边界，与透明的权限对比",
-      subtitle:
-        "左侧可在浏览器本地实时试玩域名防钓鱼引擎；右侧展示了 Tiny2FA 与传统扩展的架构差异。",
-      compareTitle: "架构与权限对比",
-      rows: [
-        {
-          feature: "网络行为",
-          tiny: "0 外部网络请求，纯离线",
-          legacy: "常含统计或云盘 OAuth",
-        },
-        {
-          feature: "域名权限",
-          tiny: "无 host_permissions，按需 activeTab",
-          legacy: "常申请 <all_urls> 全站读写",
-        },
-        {
-          feature: "密码学实现",
-          tiny: "原生 crypto.subtle (600k + GCM)",
-          legacy: "第三方 JS 加密库或低迭代",
-        },
-        {
-          feature: "页面隔离",
-          tiny: "不读写宿主存储，不覆写 onkeydown",
-          legacy: "常驻注入页面，易冲突",
-        },
-        {
-          feature: "CSP 策略",
-          tiny: "禁用 unsafe-eval / wasm-unsafe-eval",
-          legacy: "部分遗留方案需放宽 CSP",
-        },
-      ],
-      auditCta: "查看 MV3 安全审计脚本",
-      archCta: "阅读架构边界规范",
-    },
+    pillars: [
+      {
+        title: "彻底离线，零网络边界",
+        desc: "不引入任何统计 SDK 或第三方网盘 OAuth，严禁 host_permissions 与 unsafe-eval，所有构建均通过自动化 MV3 安全审计。",
+        meta: "0 外部请求 · ~769 KB",
+      },
+      {
+        title: "原生加密与账号跨设备同步",
+        desc: "600,000 次 PBKDF2-SHA256 与 AES-256-GCM Fail-Closed 保护；可在 local 与浏览器 sync 存储间一键迁移，支持 Google 迁移码。",
+        meta: "crypto.subtle · Fail-Closed",
+      },
+      {
+        title: "顺滑框选扫码与多协议兼容",
+        desc: "按需注入扫码遮罩，穿透 Radix / 原生 dialog 复杂弹窗；支持 TOTP、HOTP、Steam Guard、Battle.net 与快捷键自动填码。",
+        meta: "RFC 4226 / 6238 · 三语界面",
+      },
+    ],
     install: {
-      eyebrow: "开始使用",
-      title: "选择你的浏览器",
-      subtitle:
-        "官方商店支持自动更新，GitHub Releases 提供可验证的各平台构建包。",
+      eyebrow: "安装使用",
+      title: "支持 Edge、Chrome 与 Firefox",
+      edgeBadge: "推荐 · 自动更新",
       edgeTitle: "Microsoft Edge Add-ons",
-      edgeTag: "推荐",
-      edgeDesc: "从 Edge 官方扩展商店一键安装，后续版本自动更新。",
+      edgeDesc: "从 Edge 官方扩展商店一键安装，后续版本自动静默更新。",
       edgeAction: "前往 Edge 商店",
-      zipTitle: "Chrome / Edge / Firefox 离线包",
-      zipTag: "GitHub Releases",
-      zipDesc: "由 GitHub Actions 自动编译发布：",
-      zipSteps: [
-        "下载对应压缩包 tiny2fa-*-chrome.zip / edge.zip / firefox.zip",
-        "解压后在扩展管理页开启「开发者模式」",
-        "加载解压缩目录（Firefox 在 about:debugging 加载）",
+      zipTitle: "离线压缩包",
+      zipDesc:
+        "从 GitHub Releases 下载并解压，在扩展管理页开启开发者模式加载：",
+      zipAction: "下载最新 .zip",
+      changelogLink: "全部版本与更新日志",
+      auditLink: "MV3 安全审计脚本",
+      tabs: [
+        {
+          id: "edge",
+          label: "Edge",
+          cmd: "edge://extensions",
+          file: "tiny2fa-2.1.5-edge.zip",
+        },
+        {
+          id: "chrome",
+          label: "Chrome",
+          cmd: "chrome://extensions",
+          file: "tiny2fa-2.1.5-chrome.zip",
+        },
+        {
+          id: "firefox",
+          label: "Firefox",
+          cmd: "about:debugging#/runtime/this-firefox",
+          file: "tiny2fa-2.1.5-firefox.zip",
+        },
       ],
-      zipAction: "前往 Releases 下载",
     },
     privacy: {
-      eyebrow: "隐私与权限声明",
-      title: "数据只属于你",
+      eyebrow: "隐私政策与权限声明",
+      title: "最小权限 · 数据只属于你",
       summary:
-        "Tiny2FA 不收集、不上传、不出售任何密钥或浏览记录。开启同步时仅通过浏览器自带 sync 通道传输；若设置主密码，所有密钥均先在本地加密再写入存储。",
+        "Tiny2FA 不收集、不上传、不出售任何密钥或浏览记录。开启同步时仅通过浏览器厂商自带 sync 通道传输；设置主密码后，密钥均先在本地加密再写入存储。",
       perms: [
         {
           name: "activeTab",
@@ -244,166 +169,109 @@ export const COPY: Record<Locale, Copy> = {
       ],
     },
     footer: {
-      tagline: "轻量、纯离线 MV3 双重验证扩展",
+      tagline: "轻量、纯离线 MV3 双重验证浏览器扩展",
       license: "MIT License",
     },
   },
   en: {
     nav: {
       features: "Features",
-      security: "Security",
       install: "Install",
       privacy: "Privacy",
+      changelog: "Releases",
       installEdge: "Get for Edge",
     },
     hero: {
-      badge: "Manifest V3 · Strict Offline · Native Web Crypto",
-      titleLine1: "Keep 2FA local,",
+      eyebrow: "v2.1.5 · Manifest V3 · 100% Offline",
+      titleLine1: "Strict-offline 2FA,",
       titleLine2: "as light as your browser.",
       subtitle:
-        "Zero external network calls, zero broad host permissions, and no third-party cloud drives. Powered by native crypto.subtle and browser-native sync.",
+        "Zero external network requests, zero host permissions, and no cloud drive OAuth. Native Web Crypto and browser-native sync protect every login.",
       primaryCta: "Add to Microsoft Edge",
-      secondaryCta: "Chrome / Firefox Zip",
-      trustLine: [
-        "0 Network Requests",
-        "600k PBKDF2 + AES-GCM",
-        "~769 KB Total",
-        "MIT Open Source",
-      ],
+      secondaryCta: "Download Chrome / Firefox Zip",
     },
-    pillars: {
-      eyebrow: "Philosophy",
-      title: "Restraint by design",
-      items: [
-        {
-          title: "Strict Offline, Zero Telemetry",
-          desc: "No analytics, no cloud drive SDKs, and no host_permissions. DevTools Network always stays at zero.",
-        },
-        {
-          title: "Browser-Native Sync",
-          desc: "Switch cleanly between local and sync storage. Sign in to Edge or Chrome to sync across devices.",
-        },
-        {
-          title: "Fail-Closed Encryption",
-          desc: "600,000-iteration PBKDF2-SHA256 + AES-256-GCM. Locked vaults strictly block plaintext writes.",
-        },
-      ],
-    },
-    capabilities: {
-      eyebrow: "Workflow",
-      title: "Built for everyday speed",
-      items: [
-        {
-          label: "Region QR Capture",
-          detail:
-            "Drag-select QR codes even over complex Radix or native <dialog> modals without dismissing them.",
-        },
-        {
-          label: "Full Migration",
-          detail:
-            "Import from Google Authenticator migration QR, otpauth:// lines, QR images, or v4 encrypted JSON.",
-        },
-        {
-          label: "Multi-Protocol",
-          detail:
-            "Strict RFC 4226 / 6238 support for TOTP, HOTP, Hex, Steam Guard, and Battle.net.",
-        },
-        {
-          label: "Refined UX",
-          detail:
-            "Global shortcuts, one-click copy & autofill, Light/Dark/Compact modes, and en/zh_CN/zh_TW.",
-        },
-      ],
-    },
-    security: {
-      eyebrow: "Verifiable Security",
-      title: "Anti-phishing matching & transparent boundaries",
-      subtitle:
-        "Test label-boundary domain matching live on the left, and compare architecture guarantees on the right.",
-      compareTitle: "Architecture Comparison",
-      rows: [
-        {
-          feature: "Network",
-          tiny: "0 external requests, 100% offline",
-          legacy: "Often embeds analytics or cloud OAuth",
-        },
-        {
-          feature: "Permissions",
-          tiny: "No host_permissions; on-demand activeTab",
-          legacy: "Often requests <all_urls>",
-        },
-        {
-          feature: "Crypto",
-          tiny: "Native crypto.subtle (600k + GCM)",
-          legacy: "Bundled JS crypto or weaker defaults",
-        },
-        {
-          feature: "Isolation",
-          tiny: "Never mutates host storage or onkeydown",
-          legacy: "Persistent scripts across every tab",
-        },
-        {
-          feature: "CSP",
-          tiny: "No unsafe-eval / wasm-unsafe-eval",
-          legacy: "Relaxed CSP in legacy WASM builds",
-        },
-      ],
-      auditCta: "Inspect MV3 Audit Script",
-      archCta: "Read Architecture Guide",
-    },
+    pillars: [
+      {
+        title: "Strict Offline, Zero Telemetry",
+        desc: "No analytics SDKs, no cloud OAuth, no host_permissions, and no unsafe-eval. Every release passes an automated MV3 bundle audit.",
+        meta: "0 Requests · ~769 KB",
+      },
+      {
+        title: "Native Crypto & Browser Sync",
+        desc: "600k-iteration PBKDF2-SHA256 + AES-256-GCM Fail-Closed vault. Switch cleanly between local and browser sync, with Google migration support.",
+        meta: "crypto.subtle · Fail-Closed",
+      },
+      {
+        title: "Region QR Scan & Multi-Protocol",
+        desc: "On-demand QR capture works cleanly over modern Radix and native dialog modals, supporting TOTP, HOTP, Steam Guard, and Battle.net.",
+        meta: "RFC 4226 / 6238 · 3 Locales",
+      },
+    ],
     install: {
-      eyebrow: "Get Started",
-      title: "Available for Edge, Chrome & Firefox",
-      subtitle:
-        "Install from the official store for auto-updates or grab verified builds from GitHub Releases.",
+      eyebrow: "Install",
+      title: "For Edge, Chrome & Firefox",
+      edgeBadge: "Recommended · Auto-update",
       edgeTitle: "Microsoft Edge Add-ons",
-      edgeTag: "Recommended",
-      edgeDesc: "One-click installation with seamless automatic updates.",
+      edgeDesc:
+        "One-click installation from the official store with automatic updates.",
       edgeAction: "Open Edge Add-ons",
-      zipTitle: "Chrome / Edge / Firefox Archives",
-      zipTag: "GitHub Releases",
-      zipDesc: "Reproducible CI archives built via GitHub Actions:",
-      zipSteps: [
-        "Download tiny2fa-*-chrome.zip, edge.zip, or firefox.zip",
-        "Unzip and enable Developer mode in chrome://extensions or edge://extensions",
-        "Click Load unpacked (or load via about:debugging on Firefox)",
+      zipTitle: "Offline Archives",
+      zipDesc: "Download from GitHub Releases, unzip, and load unpacked via:",
+      zipAction: "Download Latest .zip",
+      changelogLink: "All releases & changelog",
+      auditLink: "MV3 Audit Script",
+      tabs: [
+        {
+          id: "edge",
+          label: "Edge",
+          cmd: "edge://extensions",
+          file: "tiny2fa-2.1.5-edge.zip",
+        },
+        {
+          id: "chrome",
+          label: "Chrome",
+          cmd: "chrome://extensions",
+          file: "tiny2fa-2.1.5-chrome.zip",
+        },
+        {
+          id: "firefox",
+          label: "Firefox",
+          cmd: "about:debugging#/runtime/this-firefox",
+          file: "tiny2fa-2.1.5-firefox.zip",
+        },
       ],
-      zipAction: "Download from Releases",
     },
     privacy: {
       eyebrow: "Privacy Policy & Permissions",
-      title: "Your secrets never leave your control",
+      title: "Least Privilege · Yours Alone",
       summary:
-        "Tiny2FA never collects, transmits, or sells personal data or OTP secrets. Sync uses only your browser's built-in sync channel, and with a master password set, secrets are encrypted locally before storage.",
+        "Tiny2FA never collects, transmits, or sells personal data or OTP secrets. Sync uses only your browser vendor's built-in sync channel, and with a master password set, secrets are encrypted locally first.",
       perms: [
         {
           name: "activeTab",
           kind: "Required",
-          reason:
-            "Temporarily reads the active tab only when scan or autofill is triggered.",
+          reason: "Temporarily reads the active tab only on scan or autofill.",
         },
         {
           name: "scripting",
           kind: "Required",
-          reason: "Injects one-shot QR overlay or autofill helper on demand.",
+          reason: "Injects one-shot capture or autofill helper on demand.",
         },
         {
           name: "storage",
           kind: "Required",
-          reason:
-            "Saves encrypted accounts and settings in local or browser sync storage.",
+          reason: "Stores encrypted accounts and settings locally or in sync.",
         },
         {
           name: "alarms",
           kind: "Required",
-          reason:
-            "Clears the session key and locks the vault after idle timeout.",
+          reason: "Clears session key and locks vault after idle timeout.",
         },
         {
           name: "clipboardWrite / contextMenus",
           kind: "Optional",
           reason:
-            "Requested only for clipboard fallback or optional context menu autofill.",
+            "Requested only for clipboard fallback or optional context menu.",
         },
       ],
     },
