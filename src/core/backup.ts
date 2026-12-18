@@ -1,5 +1,7 @@
 import * as v from "valibot";
 import {
+  MAX_PBKDF2_ITERATIONS,
+  MIN_PBKDF2_ITERATIONS,
   decryptAccount,
   encryptAccount,
   unlockVaultWithPassword,
@@ -7,7 +9,7 @@ import {
 import { parseGoogleMigrationUri } from "./migration";
 import {
   inferOtpTypeFromSecret,
-  isValidSecret,
+  isValidSecretForType,
   normalizeOtpAlgorithm,
   normalizeOtpType,
 } from "./otp";
@@ -26,7 +28,12 @@ const VaultKeyRecordSchema = v.object({
   version: v.literal(4),
   id: v.string(),
   kdf: v.literal("PBKDF2-SHA256"),
-  iterations: v.pipe(v.number(), v.integer(), v.minValue(10_000)),
+  iterations: v.pipe(
+    v.number(),
+    v.integer(),
+    v.minValue(MIN_PBKDF2_ITERATIONS),
+    v.maxValue(MAX_PBKDF2_ITERATIONS),
+  ),
   salt: v.string(),
   verifierIv: v.string(),
   verifierCiphertext: v.string(),
@@ -174,7 +181,7 @@ export function parseOtpAuthLines(text: string): {
 
   for (let i = 0; i < queue.length; i++) {
     const line = queue[i] ?? "";
-    if (line.startsWith("otpauth-migration:")) {
+    if (/^otpauth-migration:/i.test(line)) {
       const expanded = parseGoogleMigrationUri(line);
       if (expanded.length === 0) {
         failedCount++;
@@ -184,7 +191,7 @@ export function parseOtpAuthLines(text: string): {
       continue;
     }
 
-    if (!line.startsWith("otpauth:")) {
+    if (!/^otpauth:/i.test(line)) {
       continue;
     }
 
@@ -298,7 +305,7 @@ export async function parseBackupInput(
         item.secret,
         normalizeOtpType(item.type),
       );
-      if (!isValidSecret(inferred.secret)) {
+      if (!isValidSecretForType(inferred.secret, inferred.type)) {
         failedCount++;
         continue;
       }

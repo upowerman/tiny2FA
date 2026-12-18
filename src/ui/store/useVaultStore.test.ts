@@ -270,4 +270,40 @@ describe("ui/store/useVaultStore (end-to-end state flows)", () => {
       vi.useRealTimers();
     }
   });
+
+  it("clears sensitive memory immediately on external autolock and enforces password policy on clearPassword", async () => {
+    await useVaultStore.getState().init();
+    await useVaultStore.getState().addAccount({
+      id: "44444444-4444-4444-8444-444444444444",
+      type: "totp",
+      issuer: "GitHub",
+      account: "sec@example.com",
+      secret: "JBSWY3DPEHPK3PXP",
+      algorithm: "SHA1",
+      digits: 6,
+      period: 30,
+      counter: 0,
+      pinned: false,
+      index: 0,
+    });
+    await useVaultStore.getState().changePassword("", "Vault@2026");
+
+    // Simulate enterprise enforcePassword policy
+    useVaultStore.setState({ policy: { enforcePassword: true } });
+    const blockedClear = await useVaultStore
+      .getState()
+      .clearPassword("Vault@2026");
+    expect(blockedClear).toEqual({ ok: false, error: "policy_enforced" });
+
+    // Simulate background autolock alarm clearing session storage
+    useVaultStore.getState().openQrModal("otpauth://totp/x", "GitHub");
+    useVaultStore.getState().handleExternalLock();
+    const state = useVaultStore.getState();
+    expect(state.locked).toBe(true);
+    expect(state.sessionKey).toBeNull();
+    expect(state.accounts).toEqual([]);
+    expect(state.codes).toEqual({});
+    expect(state.qrModalUri).toBeNull();
+    expect(state.view).toBe("unlock");
+  });
 });

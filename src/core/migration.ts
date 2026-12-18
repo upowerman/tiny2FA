@@ -148,7 +148,11 @@ function parseOtpParameters(buf: Uint8Array): string | null {
     label = `:${encodedAccount}`;
   }
 
-  let line = `otpauth://${type}/${label}?secret=${secret}&issuer=${encodedIssuer}&algorithm=${algorithm}&digits=${digits}`;
+  let line = `otpauth://${type}/${label}?secret=${secret}`;
+  if (issuer) {
+    line += `&issuer=${encodedIssuer}`;
+  }
+  line += `&algorithm=${algorithm}&digits=${digits}`;
   if (type === "hotp") {
     line += `&counter=${counter}`;
   }
@@ -157,7 +161,7 @@ function parseOtpParameters(buf: Uint8Array): string | null {
 
 export function parseGoogleMigrationUri(migrationUri: string): string[] {
   const trimmed = migrationUri.trim();
-  if (!trimmed.startsWith("otpauth-migration:")) {
+  if (!/^otpauth-migration:/i.test(trimmed)) {
     return [];
   }
 

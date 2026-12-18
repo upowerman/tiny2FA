@@ -5,8 +5,21 @@ import type {
   VaultSessionKey,
 } from "./types";
 
+export const MIN_PBKDF2_ITERATIONS = 10_000;
+export const MAX_PBKDF2_ITERATIONS = 2_000_000;
 export const PBKDF2_ITERATIONS = 600_000;
 const VERIFIER_PLAINTEXT = "tiny2fa:v4:vault-verifier";
+
+export function isValidPbkdf2Iterations(
+  iterations: unknown,
+): iterations is number {
+  return (
+    typeof iterations === "number" &&
+    Number.isInteger(iterations) &&
+    iterations >= MIN_PBKDF2_ITERATIONS &&
+    iterations <= MAX_PBKDF2_ITERATIONS
+  );
+}
 
 export function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
@@ -48,6 +61,11 @@ export async function deriveVaultSessionKey(
 ): Promise<VaultSessionKey> {
   if (!password) {
     throw new Error("Password cannot be empty");
+  }
+  if (!isValidPbkdf2Iterations(iterations)) {
+    throw new Error(
+      `Invalid PBKDF2 iterations: must be an integer between ${MIN_PBKDF2_ITERATIONS} and ${MAX_PBKDF2_ITERATIONS}`,
+    );
   }
   const salt = base64ToBytes(saltBase64);
   const passwordKey = await crypto.subtle.importKey(
@@ -145,7 +163,7 @@ export async function unlockVaultWithPassword(
   password: string,
   keyRecord: VaultKeyRecord,
 ): Promise<VaultSessionKey | null> {
-  if (!password) {
+  if (!password || !isValidPbkdf2Iterations(keyRecord.iterations)) {
     return null;
   }
   const candidate = await deriveVaultSessionKey(

@@ -25,8 +25,9 @@ import { t } from "../../platform/i18n";
 import { sendRuntimeMessage } from "../../platform/messages";
 import {
   getSessionKey,
-  hasVaultKey,
+  getVaultKey,
   importAccountsIntoVault,
+  onSessionKeyChanged,
 } from "../../platform/storage";
 import { useStoredThemeSync } from "../../ui/lib/useThemeSync";
 
@@ -39,39 +40,74 @@ interface ImportResultState {
 }
 
 const MAX_PREVIEW_ACCOUNTS = 6;
+const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_QR_IMAGE_BYTES = 15 * 1024 * 1024;
+const MAX_QR_DECODE_DIMENSION = 1600;
+
+function tryDecodeQrAtSize(
+  img: HTMLImageElement,
+  targetWidth: number,
+  targetHeight: number,
+): string | null {
+  const canvas = document.createElement("canvas");
+  canvas.width = targetWidth;
+  canvas.height = targetHeight;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) {
+    return null;
+  }
+  ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+  const imageData = ctx.getImageData(0, 0, targetWidth, targetHeight);
+  const decoded = jsQR(imageData.data, targetWidth, targetHeight);
+  if (
+    decoded?.data &&
+    (/^otpauth:\/\//i.test(decoded.data) ||
+      /^otpauth-migration:\/\//i.test(decoded.data))
+  ) {
+    return decoded.data;
+  }
+  return null;
+}
 
 async function decodeQrImageFile(file: File): Promise<string | null> {
+  if (file.size > MAX_QR_IMAGE_BYTES) {
+    return null;
+  }
   return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onerror = () => resolve(null);
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => resolve(null);
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        if (!ctx) {
-          resolve(null);
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(null);
+    };
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        const maxDim = Math.max(w, h);
+        const scale =
+          maxDim > MAX_QR_DECODE_DIMENSION
+            ? MAX_QR_DECODE_DIMENSION / maxDim
+            : 1;
+        const scaledW = Math.max(1, Math.round(w * scale));
+        const scaledH = Math.max(1, Math.round(h * scale));
+
+        const primary = tryDecodeQrAtSize(img, scaledW, scaledH);
+        if (primary) {
+          resolve(primary);
           return;
         }
-        ctx.drawImage(img, 0, 0);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const decoded = jsQR(imageData.data, canvas.width, canvas.height);
-        if (
-          decoded?.data &&
-          (decoded.data.startsWith("otpauth://") ||
-            decoded.data.startsWith("otpauth-migration://"))
-        ) {
-          resolve(decoded.data);
+        // Fallback to native resolution only if downsampling missed a dense QR
+        if (scale < 1) {
+          resolve(tryDecodeQrAtSize(img, w, h));
           return;
         }
         resolve(null);
-      };
-      img.src = String(reader.result || "");
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
     };
-    reader.readAsDataURL(file);
+    img.src = objectUrl;
   });
 }
 
@@ -113,12 +149,17 @@ export function ImportApp() {
 
   useEffect(() => {
     document.title = `${t("import_backup", "Import")} — Tiny2FA`;
-    void (async () => {
-      const [hasKey, key] = await Promise.all([hasVaultKey(), getSessionKey()]);
-      setSessionKey(key);
-      setLocked(hasKey && !key);
+    const refreshLockState = async () => {
+      const [vaultKey, key] = await Promise.all([
+        getVaultKey(),
+        getSessionKey(),
+      ]);
+      const isLocked = Boolean(vaultKey && (!key || key.keyId !== vaultKey.id));
+      setSessionKey(isLocked ? null : key);
+      setLocked(isLocked);
       setReady(true);
-    })();
+    };
+    void refreshLockState();
 
     const onMsg = (msg: { action?: string }) => {
       if (msg?.action === "stopImport") {
@@ -127,14 +168,21 @@ export function ImportApp() {
       }
     };
     chrome.runtime.onMessage.addListener(onMsg);
-    return () => chrome.runtime.onMessage.removeListener(onMsg);
+    const unsubscribeSession = onSessionKeyChanged(() => {
+      void refreshLockState();
+    });
+    return () => {
+      chrome.runtime.onMessage.removeListener(onMsg);
+      unsubscribeSession();
+    };
   }, []);
 
   const commitImportedAccounts = async (
     accounts: OtpAccount[],
     failedCount: number,
   ) => {
-    await importAccountsIntoVault(accounts, sessionKey);
+    const latestKey = (await getSessionKey()) ?? sessionKey;
+    await importAccountsIntoVault(accounts, latestKey);
     setImportResult({
       kind: failedCount > 0 ? "partial" : "success",
       accounts,
@@ -188,8 +236,14 @@ export function ImportApp() {
     if (!file) {
       return;
     }
-    const text = await file.text();
     input.value = "";
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      setErrorText(
+        t("import_file_too_large", "Backup file is too large (max 5 MB)."),
+      );
+      return;
+    }
+    const text = await file.text();
     await handleRawBackupText(text);
   };
 
@@ -247,6 +301,8 @@ export function ImportApp() {
         return;
       }
       await commitImportedAccounts(res.accounts, res.failedCount);
+    } catch (err) {
+      setErrorText(err instanceof Error ? err.message : "Import failed.");
     } finally {
       setBusy(false);
     }

@@ -6,7 +6,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isCounterBased } from "../../core/otp";
 import { formatOtpAuthUri, supportsQrExport } from "../../core/otpauth";
 import type { OtpAccount } from "../../core/types";
@@ -56,6 +56,17 @@ export function AccountCard({
   const [issuerDraft, setIssuerDraft] = useState(account.issuer);
   const [accountDraft, setAccountDraft] = useState(account.account);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  useEffect(() => {
+    setIssuerDraft(account.issuer);
+    setAccountDraft(account.account);
+  }, [account.issuer, account.account]);
+
+  useEffect(() => {
+    if (!editMode) {
+      setConfirmingDelete(false);
+    }
+  }, [editMode]);
 
   const counterBased = isCounterBased(account.type);
   const isExpiring = !counterBased && remaining <= 5;

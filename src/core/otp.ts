@@ -33,7 +33,7 @@ const LEGACY_ALG_BY_NUM: Record<number, OtpAlgorithm> = {
   3: "SHA512",
 };
 
-export function normalizeOtpType(input: unknown): OtpType {
+export function parseKnownOtpType(input: unknown): OtpType | null {
   if (typeof input === "number" && LEGACY_TYPE_BY_NUM[input]) {
     return LEGACY_TYPE_BY_NUM[input];
   }
@@ -47,7 +47,11 @@ export function normalizeOtpType(input: unknown): OtpType {
       return LEGACY_TYPE_BY_NUM[asNum];
     }
   }
-  return "totp";
+  return null;
+}
+
+export function normalizeOtpType(input: unknown): OtpType {
+  return parseKnownOtpType(input) ?? "totp";
 }
 
 export function normalizeOtpAlgorithm(input: unknown): OtpAlgorithm {
@@ -68,17 +72,32 @@ export function normalizeOtpAlgorithm(input: unknown): OtpAlgorithm {
 }
 
 export function isBase32Secret(secret: string): boolean {
-  const cleaned = secret.replace(/\s+/g, "");
-  return cleaned.length > 0 && /^[A-Z2-7]+=*$/i.test(cleaned);
+  try {
+    decodeBase32(secret);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function isHexSecret(secret: string): boolean {
-  const cleaned = secret.replace(/\s+/g, "");
-  return cleaned.length > 0 && /^[0-9a-f]+$/i.test(cleaned);
+  try {
+    decodeHex(secret);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function isValidSecret(secret: string): boolean {
   return isBase32Secret(secret) || isHexSecret(secret);
+}
+
+export function isValidSecretForType(secret: string, type: OtpType): boolean {
+  if (type === "hex" || type === "hhex") {
+    return isHexSecret(secret);
+  }
+  return isBase32Secret(secret);
 }
 
 export function inferOtpTypeFromSecret(
@@ -176,12 +195,9 @@ export function encodeBase32(bytes: Uint8Array): string {
 }
 
 export function decodeHex(hex: string): Uint8Array {
-  let cleaned = hex.replace(/\s+/g, "");
-  if (!cleaned || !/^[0-9a-f]+$/i.test(cleaned)) {
+  const cleaned = hex.replace(/\s+/g, "");
+  if (!cleaned || cleaned.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(cleaned)) {
     throw new Error("Invalid Hex string");
-  }
-  if (cleaned.length % 2 === 1) {
-    cleaned = cleaned.endsWith("0") ? cleaned.slice(0, -1) : `${cleaned}0`;
   }
   const bytes = new Uint8Array(cleaned.length / 2);
   for (let i = 0; i < cleaned.length; i += 2) {

@@ -255,12 +255,16 @@ export default defineUnlistedScript(() => {
         return;
       }
 
-      window.setTimeout(() => {
-        chrome.runtime.sendMessage({
-          action: "getCapture",
-          info: { left, top, width, height },
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          window.setTimeout(() => {
+            chrome.runtime.sendMessage({
+              action: "getCapture",
+              info: { left, top, width, height },
+            });
+          }, 32);
         });
-      }, 120);
+      });
     },
     true,
   );
@@ -280,11 +284,16 @@ export default defineUnlistedScript(() => {
   ): void {
     const img = new Image();
     img.onload = () => {
-      const ratio = img.width / window.innerWidth;
-      const sx = Math.max(0, Math.floor(left * ratio));
-      const sy = Math.max(0, Math.floor(top * ratio));
-      const sw = Math.min(img.width - sx, Math.ceil(width * ratio));
-      const sh = Math.min(img.height - sy, Math.ceil(height * ratio));
+      const viewportWidth =
+        document.documentElement?.clientWidth || window.innerWidth || 1;
+      const viewportHeight =
+        document.documentElement?.clientHeight || window.innerHeight || 1;
+      const ratioX = img.width / viewportWidth;
+      const ratioY = img.height / viewportHeight;
+      const sx = Math.max(0, Math.floor(left * ratioX));
+      const sy = Math.max(0, Math.floor(top * ratioY));
+      const sw = Math.min(img.width - sx, Math.ceil(width * ratioX));
+      const sh = Math.min(img.height - sy, Math.ceil(height * ratioY));
 
       if (sw <= 0 || sh <= 0) {
         alert(t("errorqr", "Unrecognized QR code."));
@@ -381,17 +390,13 @@ export default defineUnlistedScript(() => {
     }
 
     const active = document.activeElement;
-    if (active instanceof HTMLInputElement && isEditableVisible(active)) {
+    if (
+      active instanceof HTMLInputElement &&
+      allowedTypes.has(active.type) &&
+      isEditableVisible(active)
+    ) {
       if (canOverwrite(active)) {
         setInputValue(active, code);
-      }
-      return;
-    }
-
-    for (const input of inputs) {
-      if (input.type !== "password" && canOverwrite(input)) {
-        setInputValue(input, code);
-        return;
       }
     }
   }

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { t } from "../../platform/i18n";
+import { onSessionKeyChanged } from "../../platform/storage";
 import { AccountCard } from "../../ui/components/AccountCard";
 import { AddAccountView } from "../../ui/components/AddAccountView";
 import { BackupView } from "../../ui/components/BackupView";
@@ -72,6 +73,19 @@ export function App() {
   useEffect(() => {
     document.title = t("extName", "Tiny2FA");
     void init();
+
+    return onSessionKeyChanged((nextSessionKey) => {
+      const state = useVaultStore.getState();
+      if (!nextSessionKey) {
+        if (state.vaultKey && !state.locked) {
+          state.handleExternalLock();
+        }
+        return;
+      }
+      if (state.locked || state.sessionKey?.keyId !== nextSessionKey.keyId) {
+        void state.init();
+      }
+    });
   }, [init]);
 
   useEffect(() => {

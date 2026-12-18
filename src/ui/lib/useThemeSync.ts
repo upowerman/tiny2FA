@@ -11,7 +11,9 @@ export function useThemeSync(theme: string): void {
       const prefersDark = window.matchMedia(
         "(prefers-color-scheme: dark)",
       ).matches;
-      const isDark = theme === "dark" || (theme === "system" && prefersDark);
+      const isDark =
+        theme === "dark" ||
+        ((theme === "system" || theme === "compact") && prefersDark);
       root.classList.toggle("dark", isDark);
     };
     apply();

@@ -7,11 +7,26 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ThemeMode } from "../../core/types";
 import { t } from "../../platform/i18n";
 import { useVaultStore } from "../store/useVaultStore";
 import { SponsorModal } from "./SponsorModal";
+
+function getSafeFeedbackUrl(rawUrl?: string): string {
+  const fallback = "https://github.com/upowerman/tiny2FA";
+  if (!rawUrl) {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+      ? parsed.toString()
+      : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export function SettingsView() {
   const settings = useVaultStore((s) => s.settings);
@@ -24,19 +39,70 @@ export function SettingsView() {
 
   const [migrating, setMigrating] = useState(false);
   const [showSponsor, setShowSponsor] = useState(false);
+  const [autolockDraft, setAutolockDraft] = useState(String(settings.autolock));
 
   const isFirefox = navigator.userAgent.includes("Firefox");
   const isPopout =
     new URLSearchParams(window.location.search).get("popup") === "true";
   const version = chrome.runtime.getManifest()?.version || "2.0.0";
 
+  useEffect(() => {
+    setAutolockDraft(String(settings.autolock));
+  }, [settings.autolock]);
+
+  useEffect(() => {
+    if (isFirefox || !settings.enableContextMenu || !chrome.permissions) {
+      return;
+    }
+    void chrome.permissions
+      .contains({ permissions: ["contextMenus"] })
+      .then((granted) => {
+        if (!granted) {
+          void updateSettings({ enableContextMenu: false });
+        }
+      })
+      .catch(() => {
+        // Ignore if permissions check is unavailable
+      });
+  }, [isFirefox, settings.enableContextMenu, updateSettings]);
+
+  const commitAutolock = () => {
+    const trimmed = autolockDraft.trim();
+    if (!trimmed) {
+      setAutolockDraft(String(settings.autolock));
+      return;
+    }
+    const parsed = Number(trimmed);
+    const nextValue =
+      Number.isFinite(parsed) && parsed >= 0
+        ? Math.min(1440, Math.floor(parsed))
+        : settings.autolock;
+    setAutolockDraft(String(nextValue));
+    if (nextValue !== settings.autolock) {
+      void updateSettings({ autolock: nextValue });
+    }
+  };
+
   const handleToggleSync = async (checked: boolean) => {
     setMigrating(true);
     try {
       await switchStorageLocation(checked ? "sync" : "local");
-      showToast(t("updateSuccess", "Updated"), "success");
-    } catch {
-      showToast(t("updateFailure", "Migration failed"), "error");
+      showToast(
+        checked
+          ? t("updateSuccess", "Updated")
+          : t(
+              "sync_disabled_notice",
+              "Moved to local storage and removed synced copies.",
+            ),
+        "success",
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error && err.message
+          ? err.message
+          : t("updateFailure", "Migration failed"),
+        "error",
+      );
     } finally {
       setMigrating(false);
     }
@@ -206,13 +272,16 @@ export function SettingsView() {
             <input
               type="number"
               min={0}
+              max={1440}
               disabled={Boolean(policy.enforceAutolock)}
-              value={settings.autolock}
-              onChange={(e) =>
-                void updateSettings({
-                  autolock: Math.max(0, Number(e.target.value) || 0),
-                })
-              }
+              value={autolockDraft}
+              onChange={(e) => setAutolockDraft(e.target.value)}
+              onBlur={commitAutolock}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.currentTarget.blur();
+                }
+              }}
               className="w-16 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-center text-xs dark:border-slate-700 dark:bg-slate-800"
             />
           </div>
@@ -249,7 +318,7 @@ export function SettingsView() {
           type="button"
           onClick={() =>
             chrome.tabs.create({
-              url: policy.feedbackURL || "https://github.com/upowerman/tiny2FA",
+              url: getSafeFeedbackUrl(policy.feedbackURL),
             })
           }
           className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"

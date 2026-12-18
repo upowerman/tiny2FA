@@ -1,5 +1,10 @@
 import { toPlainAccountRecord } from "../core/backup";
-import { createVaultKey, decryptAccount, encryptAccount } from "../core/crypto";
+import {
+  createVaultKey,
+  decryptAccount,
+  encryptAccount,
+  isValidPbkdf2Iterations,
+} from "../core/crypto";
 import {
   inferOtpTypeFromSecret,
   normalizeOtpAlgorithm,
@@ -27,6 +32,10 @@ const LOCAL_SETTING_KEYS: ReadonlyArray<keyof UserSettings> = [
 const SESSION_KEY_STORAGE = "tiny2faSessionKey";
 const CONTENT_TAB_STORAGE = "tiny2faContentTabId";
 
+const SYNC_QUOTA_BYTES = 102_400;
+const SYNC_QUOTA_BYTES_PER_ITEM = 8_192;
+const SYNC_MAX_ITEMS = 512;
+
 function isVaultKeyRecord(value: unknown): value is VaultKeyRecord {
   if (!value || typeof value !== "object") {
     return false;
@@ -35,7 +44,10 @@ function isVaultKeyRecord(value: unknown): value is VaultKeyRecord {
   return (
     obj.dataType === "Key" &&
     obj.version === 4 &&
+    obj.kdf === "PBKDF2-SHA256" &&
+    isValidPbkdf2Iterations(obj.iterations) &&
     typeof obj.id === "string" &&
+    obj.id.length > 0 &&
     typeof obj.salt === "string" &&
     typeof obj.verifierIv === "string" &&
     typeof obj.verifierCiphertext === "string"
@@ -141,19 +153,31 @@ export async function getSettings(): Promise<UserSettings> {
       (syncWrap.UserSettings as Partial<UserSettings> | undefined) ?? {};
   }
 
+  const baseSettings: Partial<UserSettings> =
+    storageLocation === "sync"
+      ? {
+          ...localSettings,
+          ...syncSettings,
+          storageLocation,
+          ...(localSettings.offset !== undefined
+            ? { offset: localSettings.offset }
+            : {}),
+        }
+      : {
+          ...localSettings,
+          storageLocation,
+        };
+
   const merged: UserSettings = {
     ...DEFAULT_USER_SETTINGS,
-    ...syncSettings,
-    ...localSettings,
+    ...baseSettings,
     storageLocation,
-    theme: normalizeTheme(
-      localSettings.theme ?? syncSettings.theme ?? DEFAULT_USER_SETTINGS.theme,
-    ),
+    theme: normalizeTheme(baseSettings.theme ?? DEFAULT_USER_SETTINGS.theme),
     autolock:
       typeof policy.enforceAutolock === "number" && policy.enforceAutolock > 0
         ? policy.enforceAutolock
-        : typeof (syncSettings.autolock ?? localSettings.autolock) === "number"
-          ? Number(syncSettings.autolock ?? localSettings.autolock)
+        : typeof baseSettings.autolock === "number"
+          ? Math.max(0, baseSettings.autolock)
           : DEFAULT_USER_SETTINGS.autolock,
   };
 
@@ -211,7 +235,38 @@ export async function setSessionKey(
 }
 
 export async function clearSessionKey(): Promise<void> {
+  if (typeof chrome.storage.session.remove === "function") {
+    await chrome.storage.session.remove(SESSION_KEY_STORAGE);
+    return;
+  }
   await chrome.storage.session.set({ [SESSION_KEY_STORAGE]: null });
+}
+
+export function onSessionKeyChanged(
+  listener: (sessionKey: VaultSessionKey | null) => void,
+): () => void {
+  if (!chrome.storage?.onChanged) {
+    return () => {};
+  }
+  const handler = (
+    changes: Record<string, chrome.storage.StorageChange>,
+    areaName: string,
+  ) => {
+    if (areaName !== "session" || !(SESSION_KEY_STORAGE in changes)) {
+      return;
+    }
+    const raw = changes[SESSION_KEY_STORAGE]?.newValue as
+      | VaultSessionKey
+      | null
+      | undefined;
+    if (raw?.keyId && raw?.rawKeyBase64) {
+      listener(raw);
+    } else {
+      listener(null);
+    }
+  };
+  chrome.storage.onChanged.addListener(handler);
+  return () => chrome.storage.onChanged.removeListener(handler);
 }
 
 export async function getStoredContentTabId(): Promise<number | undefined> {
@@ -279,6 +334,7 @@ export async function loadVault(sessionKey: VaultSessionKey | null): Promise<{
   accounts: OtpAccount[];
   vaultKey: VaultKeyRecord | null;
   locked: boolean;
+  unreadableCount: number;
 }> {
   const area = await getActiveArea();
   const all = await area.get();
@@ -292,10 +348,12 @@ export async function loadVault(sessionKey: VaultSessionKey | null): Promise<{
   }
 
   if (vaultKey && (!sessionKey || sessionKey.keyId !== vaultKey.id)) {
-    return { accounts: [], vaultKey, locked: true };
+    return { accounts: [], vaultKey, locked: true, unreadableCount: 0 };
   }
 
   const accounts: OtpAccount[] = [];
+  let unreadableCount = 0;
+
   for (const [key, value] of Object.entries(all)) {
     if (key === "UserSettings" || key === "LocalStorage" || key === "key") {
       continue;
@@ -305,19 +363,27 @@ export async function loadVault(sessionKey: VaultSessionKey | null): Promise<{
     }
     if (isEncryptedAccountRecord(value)) {
       if (!sessionKey || value.keyId !== sessionKey.keyId) {
-        return { accounts: [], vaultKey, locked: true };
+        unreadableCount++;
+        continue;
       }
       const decrypted = await decryptAccount(value, sessionKey);
       if (decrypted) {
         accounts.push(decrypted);
+      } else {
+        unreadableCount++;
       }
     } else if (isPlainAccountRecord(value)) {
       accounts.push(normalizePlainRecordToAccount(key, value));
     }
   }
 
+  // Fail closed when encrypted records exist without a matching vault key and no readable accounts
+  if (!vaultKey && accounts.length === 0 && unreadableCount > 0) {
+    return { accounts: [], vaultKey: null, locked: true, unreadableCount };
+  }
+
   accounts.sort((a, b) => a.index - b.index);
-  return { accounts, vaultKey, locked: false };
+  return { accounts, vaultKey, locked: false, unreadableCount };
 }
 
 async function serializeForStorage(
@@ -332,6 +398,15 @@ async function serializeForStorage(
     return encryptAccount(account, sessionKey);
   }
   return toPlainAccountRecord(account);
+}
+
+export async function persistAccount(
+  account: OtpAccount,
+  sessionKey: VaultSessionKey | null,
+): Promise<void> {
+  const [area, vaultKey] = await Promise.all([getActiveArea(), getVaultKey()]);
+  const record = await serializeForStorage(account, vaultKey, sessionKey);
+  await area.set({ [account.id]: record });
 }
 
 export async function persistAccounts(
@@ -364,6 +439,15 @@ export async function persistAccounts(
   }
 }
 
+function getAccountFingerprint(acc: OtpAccount): string {
+  return [
+    acc.type,
+    acc.secret.replace(/\s+/g, "").toUpperCase(),
+    acc.issuer.trim(),
+    acc.account.trim(),
+  ].join("|");
+}
+
 export async function importAccountsIntoVault(
   newAccounts: OtpAccount[],
   sessionKey: VaultSessionKey | null,
@@ -374,10 +458,23 @@ export async function importAccountsIntoVault(
   }
 
   const existingIds = new Set(existing.map((a) => a.id));
-  const prepared = newAccounts.map((acc) => ({
-    ...acc,
-    id: existingIds.has(acc.id) ? crypto.randomUUID() : acc.id,
-  }));
+  const seenFingerprints = new Set(existing.map(getAccountFingerprint));
+  const prepared: OtpAccount[] = [];
+
+  for (const acc of newAccounts) {
+    const fingerprint = getAccountFingerprint(acc);
+    if (seenFingerprints.has(fingerprint)) {
+      continue;
+    }
+    seenFingerprints.add(fingerprint);
+    const id = existingIds.has(acc.id) ? crypto.randomUUID() : acc.id;
+    existingIds.add(id);
+    prepared.push({ ...acc, id });
+  }
+
+  if (prepared.length === 0) {
+    return existing;
+  }
 
   const combined = [...prepared, ...existing].map((acc, index) => ({
     ...acc,
@@ -388,12 +485,59 @@ export async function importAccountsIntoVault(
   return combined;
 }
 
+async function mergeConcurrentStorageAccounts(
+  all: Record<string, unknown>,
+  currentAccounts: OtpAccount[],
+  currentSessionKey: VaultSessionKey | null,
+): Promise<OtpAccount[]> {
+  const knownIds = new Set(currentAccounts.map((a) => a.id));
+  const merged: OtpAccount[] = [...currentAccounts];
+
+  for (const [key, value] of Object.entries(all)) {
+    if (key === "UserSettings" || key === "LocalStorage" || key === "key") {
+      continue;
+    }
+    if (isVaultKeyRecord(value)) {
+      continue;
+    }
+
+    let extra: OtpAccount | null = null;
+    if (isEncryptedAccountRecord(value)) {
+      if (currentSessionKey && value.keyId === currentSessionKey.keyId) {
+        extra = await decryptAccount(value, currentSessionKey);
+      }
+    } else if (isPlainAccountRecord(value)) {
+      extra = normalizePlainRecordToAccount(key, value);
+    }
+
+    if (extra && !knownIds.has(extra.id)) {
+      knownIds.add(extra.id);
+      merged.push(extra);
+    }
+  }
+
+  return merged.map((acc, index) => ({ ...acc, index }));
+}
+
 export async function setMasterPassword(
   password: string,
   currentAccounts: OtpAccount[],
-): Promise<{ keyRecord: VaultKeyRecord; sessionKey: VaultSessionKey }> {
+  currentSessionKey?: VaultSessionKey | null,
+): Promise<{
+  keyRecord: VaultKeyRecord;
+  sessionKey: VaultSessionKey;
+  accounts: OtpAccount[];
+}> {
   const area = await getActiveArea();
   const all = await area.get();
+  const activeSessionKey =
+    currentSessionKey !== undefined ? currentSessionKey : await getSessionKey();
+  const mergedAccounts = await mergeConcurrentStorageAccounts(
+    all,
+    currentAccounts,
+    activeSessionKey,
+  );
+
   const oldKeyIds: string[] = [];
   for (const [k, v] of Object.entries(all)) {
     if (isVaultKeyRecord(v) || k === "key") {
@@ -406,8 +550,8 @@ export async function setMasterPassword(
     [keyRecord.id]: keyRecord,
   };
 
-  for (let i = 0; i < currentAccounts.length; i++) {
-    const acc = currentAccounts[i];
+  for (let i = 0; i < mergedAccounts.length; i++) {
+    const acc = mergedAccounts[i];
     if (!acc) {
       continue;
     }
@@ -420,14 +564,23 @@ export async function setMasterPassword(
     await area.remove(oldKeyIds);
   }
 
-  return { keyRecord, sessionKey };
+  return { keyRecord, sessionKey, accounts: mergedAccounts };
 }
 
 export async function removeMasterPassword(
   currentAccounts: OtpAccount[],
-): Promise<void> {
+  currentSessionKey?: VaultSessionKey | null,
+): Promise<OtpAccount[]> {
   const area = await getActiveArea();
   const all = await area.get();
+  const activeSessionKey =
+    currentSessionKey !== undefined ? currentSessionKey : await getSessionKey();
+  const mergedAccounts = await mergeConcurrentStorageAccounts(
+    all,
+    currentAccounts,
+    activeSessionKey,
+  );
+
   const keyIdsToRemove: string[] = [];
   for (const [k, v] of Object.entries(all)) {
     if (isVaultKeyRecord(v) || k === "key") {
@@ -436,8 +589,8 @@ export async function removeMasterPassword(
   }
 
   const payload: Record<string, PlainAccountRecord> = {};
-  for (let i = 0; i < currentAccounts.length; i++) {
-    const acc = currentAccounts[i];
+  for (let i = 0; i < mergedAccounts.length; i++) {
+    const acc = mergedAccounts[i];
     if (!acc) {
       continue;
     }
@@ -449,6 +602,38 @@ export async function removeMasterPassword(
   }
   if (keyIdsToRemove.length > 0) {
     await area.remove(keyIdsToRemove);
+  }
+
+  return mergedAccounts;
+}
+
+function estimateSyncBytes(key: string, value: unknown): number {
+  const encoder = new TextEncoder();
+  return (
+    encoder.encode(key).byteLength +
+    encoder.encode(JSON.stringify(value)).byteLength
+  );
+}
+
+function assertSyncQuota(entries: Record<string, unknown>): void {
+  const keys = Object.keys(entries);
+  if (keys.length > SYNC_MAX_ITEMS) {
+    throw new Error(
+      `Sync storage item limit exceeded (${keys.length}/${SYNC_MAX_ITEMS})`,
+    );
+  }
+  let totalBytes = 0;
+  for (const [key, value] of Object.entries(entries)) {
+    const itemBytes = estimateSyncBytes(key, value);
+    if (itemBytes > SYNC_QUOTA_BYTES_PER_ITEM) {
+      throw new Error(`Sync storage item quota exceeded for key: ${key}`);
+    }
+    totalBytes += itemBytes;
+  }
+  if (totalBytes > SYNC_QUOTA_BYTES) {
+    throw new Error(
+      `Sync storage total quota exceeded (${totalBytes}/${SYNC_QUOTA_BYTES} bytes)`,
+    );
   }
 }
 
@@ -467,13 +652,41 @@ export async function migrateStorageArea(
   const toArea =
     target === "local" ? chrome.storage.local : chrome.storage.sync;
 
-  const sourceData = await fromArea.get();
+  const [sourceData, targetData] = await Promise.all([
+    fromArea.get(),
+    toArea.get(),
+  ]);
+
   const dataToCopy: Record<string, unknown> = {};
+  let sourceVaultKeyId: string | null = null;
   for (const [key, value] of Object.entries(sourceData)) {
     if (key === "UserSettings" || key === "LocalStorage") {
       continue;
     }
+    if (isVaultKeyRecord(value)) {
+      sourceVaultKeyId = value.id;
+    }
     dataToCopy[key] = value;
+  }
+
+  // Prevent mixing two distinct vault master keys in the destination area
+  if (sourceVaultKeyId) {
+    for (const value of Object.values(targetData)) {
+      if (isVaultKeyRecord(value) && value.id !== sourceVaultKeyId) {
+        throw new Error(
+          "Target storage area already contains a different vault key.",
+        );
+      }
+    }
+  }
+
+  if (target === "sync") {
+    const projectedSync: Record<string, unknown> = {
+      ...targetData,
+      ...dataToCopy,
+      UserSettings: { ...current, storageLocation: target },
+    };
+    assertSyncQuota(projectedSync);
   }
 
   const keysToCopy = Object.keys(dataToCopy);
@@ -481,12 +694,19 @@ export async function migrateStorageArea(
     await toArea.set(dataToCopy);
     const verify = await toArea.get(keysToCopy);
     for (const key of keysToCopy) {
-      if (!(key in verify)) {
+      if (!(key in verify) || verify[key] === undefined) {
         throw new Error(`Failed to verify migrated key: ${key}`);
       }
     }
   }
 
-  await fromArea.clear();
+  // Switch active storage pointer BEFORE cleaning source keys so a crash cannot lose data
   await saveSettings({ ...current, storageLocation: target });
+
+  // Remove only the keys that were migrated (and sync UserSettings when leaving sync)
+  const keysToRemove =
+    target === "local" ? [...keysToCopy, "UserSettings"] : keysToCopy;
+  if (keysToRemove.length > 0) {
+    await fromArea.remove(keysToRemove);
+  }
 }

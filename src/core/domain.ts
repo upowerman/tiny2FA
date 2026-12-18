@@ -57,9 +57,19 @@ export function hostMatchesRule(siteHost: string, ruleHost: string): boolean {
   );
 }
 
+export interface DomainMatchOptions {
+  /**
+   * When true (e.g. keyboard autofill), never match against page `<title>` and
+   * require strict host/domain matching to prevent phishing pages from
+   * triggering OTP autofill via spoofed titles.
+   */
+  strictHostOnly?: boolean;
+}
+
 export function isAccountMatchedForSite(
   site: SiteContext,
   account: Pick<OtpAccount, "issuer">,
+  options?: DomainMatchOptions,
 ): boolean {
   if (!account.issuer) {
     return false;
@@ -76,11 +86,24 @@ export function isAccountMatchedForSite(
     return Boolean(site.hostname && hostMatchesRule(site.hostname, hostRule));
   }
 
-  if (site.title?.includes(issuerName)) {
-    return true;
+  if (options?.strictHostOnly) {
+    return Boolean(
+      site.domainName &&
+        site.domainName.length >= 2 &&
+        issuerName === site.domainName,
+    );
   }
 
-  if (site.domainName && issuerName.includes(site.domainName)) {
+  if (site.domainName) {
+    if (issuerName === site.domainName) {
+      return true;
+    }
+    if (site.domainName.length >= 3 && issuerName.includes(site.domainName)) {
+      return true;
+    }
+  }
+
+  if (issuerName.length >= 3 && site.title?.includes(issuerName)) {
     return true;
   }
 
@@ -90,9 +113,16 @@ export function isAccountMatchedForSite(
 export function matchAccountsForSite(
   site: SiteContext,
   accounts: OtpAccount[],
+  options?: DomainMatchOptions,
 ): OtpAccount[] {
-  if (!site.hostname && !site.title) {
+  if (options?.strictHostOnly) {
+    if (!site.hostname) {
+      return [];
+    }
+  } else if (!site.hostname && !site.title) {
     return [];
   }
-  return accounts.filter((account) => isAccountMatchedForSite(site, account));
+  return accounts.filter((account) =>
+    isAccountMatchedForSite(site, account, options),
+  );
 }

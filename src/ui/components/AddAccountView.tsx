@@ -1,6 +1,6 @@
 import { FileUp, ImageUp, KeyRound, ScanLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { inferOtpTypeFromSecret, isValidSecret } from "../../core/otp";
+import { inferOtpTypeFromSecret, isValidSecretForType } from "../../core/otp";
 import type { OtpAlgorithm, OtpType } from "../../core/types";
 import { t } from "../../platform/i18n";
 import { openImportTab, triggerTabQrCapture } from "../lib/qrCapture";
@@ -18,6 +18,7 @@ export function AddAccountView() {
   const [digits, setDigits] = useState(6);
   const [period, setPeriod] = useState(30);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const issuerRef = useRef<HTMLInputElement>(null);
 
@@ -31,33 +32,49 @@ export function AddAccountView() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanedSecret = secret.replace(/\s+/g, "");
-    if (cleanedSecret.length < 8 || !isValidSecret(cleanedSecret)) {
+    if (submitting) {
+      return;
+    }
+    const inferred = inferOtpTypeFromSecret(secret, type);
+    if (
+      inferred.secret.length < 8 ||
+      !isValidSecretForType(inferred.secret, inferred.type)
+    ) {
       setError(t("errorsecret", "Invalid secret key."));
       return;
     }
 
-    const inferred = inferOtpTypeFromSecret(cleanedSecret, type);
     const safePeriod =
       Number.isFinite(period) && period >= 1 && period <= 3600
         ? Math.floor(period)
         : 30;
 
-    await addAccount({
-      id: crypto.randomUUID(),
-      type: inferred.type,
-      issuer: issuer.trim(),
-      account: account.trim(),
-      secret: inferred.secret,
-      algorithm,
-      digits: inferred.type === "battle" ? 8 : digits,
-      period:
-        inferred.type === "totp" || inferred.type === "hex" ? safePeriod : 30,
-      counter: 0,
-      pinned: false,
-      index: 0,
-    });
-    showToast(t("updateSuccess", "Added"), "success");
+    setSubmitting(true);
+    try {
+      await addAccount({
+        id: crypto.randomUUID(),
+        type: inferred.type,
+        issuer: issuer.trim(),
+        account: account.trim(),
+        secret: inferred.secret,
+        algorithm,
+        digits: inferred.type === "battle" ? 8 : digits,
+        period:
+          inferred.type === "totp" || inferred.type === "hex" ? safePeriod : 30,
+        counter: 0,
+        pinned: false,
+        index: 0,
+      });
+      showToast(t("updateSuccess", "Added"), "success");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : t("updateFailure", "Failed to add account."),
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -122,6 +139,8 @@ export function AddAccountView() {
           </span>
           <input
             type="text"
+            autoComplete="off"
+            spellCheck={false}
             value={secret}
             onChange={(e) => {
               setSecret(e.target.value);
@@ -228,7 +247,8 @@ export function AddAccountView() {
 
         <button
           type="submit"
-          className="w-full rounded-lg bg-slate-900 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500"
+          disabled={submitting}
+          className="w-full rounded-lg bg-slate-900 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-sky-600 dark:hover:bg-sky-500"
         >
           {t("add_submit", "Add Account")}
         </button>

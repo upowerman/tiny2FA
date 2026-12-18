@@ -23,6 +23,7 @@ import {
   getSettings,
   loadVault,
   migrateStorageArea,
+  persistAccount,
   persistAccounts,
   removeMasterPassword,
   saveSettings,
@@ -79,6 +80,7 @@ interface VaultStoreState {
   refreshCodes: () => Promise<void>;
   unlock: (password: string) => Promise<boolean>;
   lockVault: () => Promise<void>;
+  handleExternalLock: () => void;
   addAccount: (account: OtpAccount) => Promise<void>;
   updateAccount: (id: string, patch: Partial<OtpAccount>) => Promise<void>;
   deleteAccount: (id: string) => Promise<void>;
@@ -146,7 +148,8 @@ export const useVaultStore = create<VaultStoreState>((set, get) => ({
       computeSiteContext(),
     ]);
 
-    const { accounts, vaultKey, locked } = await loadVault(sessionKey);
+    const { accounts, vaultKey, locked, unreadableCount } =
+      await loadVault(sessionKey);
     const matched = matchAccountsForSite(siteContext, accounts);
     const matchedIds = new Set(matched.map((a) => a.id));
 
@@ -166,6 +169,12 @@ export const useVaultStore = create<VaultStoreState>((set, get) => ({
 
     if (!locked) {
       await get().refreshCodes();
+      if (unreadableCount > 0) {
+        get().showToast(
+          `${unreadableCount} encrypted record(s) could not be decrypted with the current key.`,
+          "warning",
+        );
+      }
     }
   },
 
@@ -229,7 +238,14 @@ export const useVaultStore = create<VaultStoreState>((set, get) => ({
     }
 
     await sendRuntimeMessage({ action: "cacheSessionKey", sessionKey });
-    const { accounts } = await loadVault(sessionKey);
+    const {
+      accounts,
+      locked: stillLocked,
+      unreadableCount,
+    } = await loadVault(sessionKey);
+    if (stillLocked) {
+      return false;
+    }
     const matched = matchAccountsForSite(siteContext, accounts);
     const matchedIds = new Set(matched.map((a) => a.id));
 
@@ -243,20 +259,32 @@ export const useVaultStore = create<VaultStoreState>((set, get) => ({
     });
 
     await get().refreshCodes();
+    if (unreadableCount > 0) {
+      get().showToast(
+        `${unreadableCount} encrypted record(s) could not be decrypted with the current key.`,
+        "warning",
+      );
+    }
     return true;
   },
 
   lockVault: async () => {
+    get().handleExternalLock();
+    await sendRuntimeMessage({ action: "lock" });
+  },
+
+  handleExternalLock: () => {
     if (toastTimer !== undefined) {
       window.clearTimeout(toastTimer);
       toastTimer = undefined;
     }
-    await sendRuntimeMessage({ action: "lock" });
     set({
       locked: true,
       sessionKey: null,
       accounts: [],
       codes: {},
+      remaining: {},
+      matchedIds: new Set(),
       editMode: false,
       qrModalUri: null,
       qrModalLabel: "",
@@ -284,10 +312,15 @@ export const useVaultStore = create<VaultStoreState>((set, get) => ({
 
   updateAccount: async (id: string, patch: Partial<OtpAccount>) => {
     const { accounts, sessionKey, siteContext } = get();
-    const next = accounts.map((acc) =>
-      acc.id === id ? { ...acc, ...patch } : acc,
+    const target = accounts.find((acc) => acc.id === id);
+    if (!target) {
+      return;
+    }
+    const updatedAccount = { ...target, ...patch };
+    await persistAccount(updatedAccount, sessionKey);
+    const next = get().accounts.map((acc) =>
+      acc.id === id ? updatedAccount : acc,
     );
-    await persistAccounts(next, sessionKey);
     const matched = matchAccountsForSite(siteContext, next);
     set({
       accounts: next,
@@ -310,11 +343,17 @@ export const useVaultStore = create<VaultStoreState>((set, get) => ({
 
   togglePin: async (id: string) => {
     const { accounts, sessionKey } = get();
-    const next = accounts.map((acc) =>
-      acc.id === id ? { ...acc, pinned: !acc.pinned } : acc,
-    );
-    await persistAccounts(next, sessionKey);
-    set({ accounts: next });
+    const target = accounts.find((acc) => acc.id === id);
+    if (!target) {
+      return;
+    }
+    const updatedAccount = { ...target, pinned: !target.pinned };
+    await persistAccount(updatedAccount, sessionKey);
+    set((state) => ({
+      accounts: state.accounts.map((acc) =>
+        acc.id === id ? updatedAccount : acc,
+      ),
+    }));
   },
 
   moveAccount: async (id: string, direction: "up" | "down") => {
@@ -363,14 +402,13 @@ export const useVaultStore = create<VaultStoreState>((set, get) => ({
         digits: account.digits,
         algorithm: account.algorithm,
       });
-      const updated = accounts.map((a) =>
-        a.id === id ? { ...a, counter: a.counter + 1 } : a,
-      );
-      await persistAccounts(updated, sessionKey);
+      const updatedAccount: OtpAccount = {
+        ...account,
+        counter: account.counter + 1,
+      };
+      await persistAccount(updatedAccount, sessionKey);
       set((state) => ({
-        accounts: state.accounts.map((a) =>
-          a.id === id ? { ...a, counter: account.counter + 1 } : a,
-        ),
+        accounts: state.accounts.map((a) => (a.id === id ? updatedAccount : a)),
         codes: { ...state.codes, [id]: code },
       }));
     } finally {
@@ -401,7 +439,7 @@ export const useVaultStore = create<VaultStoreState>((set, get) => ({
   },
 
   changePassword: async (currentPassword: string, newPassword: string) => {
-    const { vaultKey, accounts, policy } = get();
+    const { vaultKey, accounts, policy, siteContext } = get();
     if (!newPassword) {
       return { ok: false, error: "empty" };
     }
@@ -418,34 +456,65 @@ export const useVaultStore = create<VaultStoreState>((set, get) => ({
         // Ignore invalid managed regex
       }
     }
+    let verifiedSessionKey: VaultSessionKey | null = null;
     if (vaultKey) {
-      const verified = await unlockVaultWithPassword(currentPassword, vaultKey);
-      if (!verified) {
+      verifiedSessionKey = await unlockVaultWithPassword(
+        currentPassword,
+        vaultKey,
+      );
+      if (!verifiedSessionKey) {
         return { ok: false, error: "wrong_password" };
       }
     }
 
-    const { keyRecord, sessionKey } = await setMasterPassword(
-      newPassword,
-      accounts,
-    );
+    const {
+      keyRecord,
+      sessionKey,
+      accounts: mergedAccounts,
+    } = await setMasterPassword(newPassword, accounts, verifiedSessionKey);
     await sendRuntimeMessage({ action: "cacheSessionKey", sessionKey });
-    set({ vaultKey: keyRecord, sessionKey, locked: false, view: "list" });
+    const matched = matchAccountsForSite(siteContext, mergedAccounts);
+    set({
+      vaultKey: keyRecord,
+      sessionKey,
+      accounts: mergedAccounts,
+      matchedIds: new Set(matched.map((a) => a.id)),
+      locked: false,
+      view: "list",
+    });
     return { ok: true };
   },
 
   clearPassword: async (currentPassword: string) => {
-    const { vaultKey, accounts } = get();
+    const { vaultKey, accounts, policy, siteContext } = get();
+    if (policy.enforcePassword) {
+      return { ok: false, error: "policy_enforced" };
+    }
+    let verifiedSessionKey: VaultSessionKey | null = null;
     if (vaultKey) {
-      const verified = await unlockVaultWithPassword(currentPassword, vaultKey);
-      if (!verified) {
+      verifiedSessionKey = await unlockVaultWithPassword(
+        currentPassword,
+        vaultKey,
+      );
+      if (!verifiedSessionKey) {
         return { ok: false, error: "wrong_password" };
       }
     }
 
-    await removeMasterPassword(accounts);
+    const mergedAccounts = await removeMasterPassword(
+      accounts,
+      verifiedSessionKey,
+    );
     await sendRuntimeMessage({ action: "lock" });
-    set({ vaultKey: null, sessionKey: null, locked: false, view: "list" });
+    const matched = matchAccountsForSite(siteContext, mergedAccounts);
+    set({
+      vaultKey: null,
+      sessionKey: null,
+      accounts: mergedAccounts,
+      matchedIds: new Set(matched.map((a) => a.id)),
+      locked: false,
+      view: "list",
+    });
     return { ok: true };
   },
 

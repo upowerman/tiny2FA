@@ -7,6 +7,8 @@ import {
   serializePlainJsonBackup,
 } from "./backup";
 import {
+  MAX_PBKDF2_ITERATIONS,
+  MIN_PBKDF2_ITERATIONS,
   bytesToBase64,
   createVaultKey,
   decryptAccount,
@@ -21,9 +23,14 @@ import {
 import { parseGoogleMigrationUri } from "./migration";
 import {
   decodeBase32,
+  decodeHex,
   encodeBase32,
   generateOtpCode,
   getRemainingSeconds,
+  isBase32Secret,
+  isHexSecret,
+  isValidSecret,
+  isValidSecretForType,
   normalizeOtpAlgorithm,
   normalizeOtpType,
 } from "./otp";
@@ -167,6 +174,12 @@ describe("core/otp (RFC 4226 & RFC 6238 native Web Crypto)", () => {
 
   it("rejects invalid Base32 characters and round-trips valid bytes", () => {
     expect(() => decodeBase32("INVALID0189")).toThrow("Invalid Base32");
+    expect(isBase32Secret("A=======")).toBe(false);
+    expect(isValidSecret("A=======")).toBe(false);
+    expect(() => decodeHex("ABC")).toThrow("Invalid Hex");
+    expect(isHexSecret("ABC")).toBe(false);
+    expect(isValidSecretForType("ABC", "hex")).toBe(false);
+    expect(isValidSecret("00A")).toBe(false);
     const raw = new TextEncoder().encode("Hello Tiny2FA!");
     expect(decodeBase32(encodeBase32(raw))).toEqual(raw);
   });
@@ -218,6 +231,21 @@ describe("core/crypto (PBKDF2-SHA256 + AES-256-GCM)", () => {
     await expect(
       encryptAccount(SAMPLE_ACCOUNT, { keyId: "", rawKeyBase64: "" }),
     ).rejects.toThrow();
+  });
+
+  it("rejects out-of-bounds PBKDF2 iterations to prevent DoS or KDF downgrade", async () => {
+    await expect(
+      createVaultKey("secret-pass", MIN_PBKDF2_ITERATIONS - 1),
+    ).rejects.toThrow("Invalid PBKDF2 iterations");
+    await expect(
+      createVaultKey("secret-pass", MAX_PBKDF2_ITERATIONS + 1),
+    ).rejects.toThrow("Invalid PBKDF2 iterations");
+
+    const { keyRecord } = await createVaultKey("secret-pass", 10_000);
+    const dosKeyRecord = { ...keyRecord, iterations: 500_000_000 };
+    expect(
+      await unlockVaultWithPassword("secret-pass", dosKeyRecord),
+    ).toBeNull();
   });
 });
 
@@ -279,6 +307,63 @@ describe("core/otpauth & core/migration", () => {
       expect(parsed.account.algorithm).toBe("SHA256");
     }
   });
+
+  it("handles stm-/blz- prefixes, preserves '+' in issuer, ignores empty &issuer=, and rejects unknown otpauth types", async () => {
+    const steam = parseOtpAuthUri(
+      "OTPAUTH://totp/Steam:player?secret=stm-JBSWY3DPEHPK3PXP&issuer=Steam",
+    );
+    expect(steam.ok).toBe(true);
+    if (steam.ok) {
+      expect(steam.account.type).toBe("steam");
+      expect(steam.account.secret).toBe("JBSWY3DPEHPK3PXP");
+    }
+
+    const battle = parseOtpAuthUri(
+      "otpauth://totp/Blizzard:hero?secret=blz-JBSWY3DPEHPK3PXP&issuer=Disney%2B",
+    );
+    expect(battle.ok).toBe(true);
+    if (battle.ok) {
+      expect(battle.account.type).toBe("battle");
+      expect(battle.account.digits).toBe(8);
+      expect(battle.account.issuer).toBe("Disney+");
+    }
+
+    const emptyIssuerParam = parseOtpAuthUri(
+      "otpauth://totp/GitHub:alice?secret=JBSWY3DPEHPK3PXP&issuer=",
+    );
+    expect(emptyIssuerParam.ok).toBe(true);
+    if (emptyIssuerParam.ok) {
+      expect(emptyIssuerParam.account.issuer).toBe("GitHub");
+    }
+
+    expect(
+      parseOtpAuthUri("otpauth://unknown/a?secret=JBSWY3DPEHPK3PXP"),
+    ).toEqual({ ok: false, reason: "invalid_uri" });
+
+    // Hex account with only A-F / 2-7 characters must export as Base32 so re-import yields identical OTPs
+    const hexAccount: OtpAccount = {
+      ...SAMPLE_ACCOUNT,
+      type: "hex",
+      secret: "abcdef2345672345",
+    };
+    const uri = formatOtpAuthUri(hexAccount);
+    expect(uri).toBeTruthy();
+    const reimported = parseOtpAuthUri(uri ?? "");
+    expect(reimported.ok).toBe(true);
+    if (reimported.ok) {
+      const codeOrig = await generateOtpCode({
+        type: hexAccount.type,
+        secret: hexAccount.secret,
+        nowMs: 1_700_000_000_000,
+      });
+      const codeReimported = await generateOtpCode({
+        type: reimported.account.type,
+        secret: reimported.account.secret,
+        nowMs: 1_700_000_000_000,
+      });
+      expect(codeReimported).toBe(codeOrig);
+    }
+  });
 });
 
 describe("core/domain (strict domain boundary matching)", () => {
@@ -316,6 +401,41 @@ describe("core/domain (strict domain boundary matching)", () => {
         [account],
       ),
     ).toHaveLength(1);
+  });
+
+  it("blocks title-spoofing phishing in strictHostOnly autofill mode", () => {
+    const githubAccount: OtpAccount = {
+      ...SAMPLE_ACCOUNT,
+      issuer: "GitHub",
+    };
+    const phishingSite = extractSiteContext(
+      "https://evil-login.example/auth",
+      "Sign in to GitHub",
+    );
+    const legitSite = extractSiteContext(
+      "https://github.com/sessions/two-factor",
+      "Two-factor authentication",
+    );
+
+    expect(
+      matchAccountsForSite(phishingSite, [githubAccount], {
+        strictHostOnly: true,
+      }),
+    ).toHaveLength(0);
+    expect(
+      matchAccountsForSite(legitSite, [githubAccount], {
+        strictHostOnly: true,
+      }),
+    ).toHaveLength(1);
+
+    // Short 1-2 char issuers must not false-match unrelated titles
+    const shortIssuerAccount: OtpAccount = { ...SAMPLE_ACCOUNT, issuer: "X" };
+    expect(
+      matchAccountsForSite(
+        extractSiteContext("https://example.com", "Example Page"),
+        [shortIssuerAccount],
+      ),
+    ).toHaveLength(0);
   });
 });
 
@@ -381,5 +501,19 @@ describe("core/backup (v4 encrypted, legacy plain JSON, and otpauth lines)", () 
       kind: "error",
       reason: "unsupported_legacy_encrypted",
     });
+  });
+
+  it("rejects v4 encrypted backup with excessive PBKDF2 iterations", async () => {
+    const { keyRecord, sessionKey } = await createVaultKey("pass", 10_000);
+    const json = await serializeEncryptedJsonBackup(
+      [SAMPLE_ACCOUNT],
+      keyRecord,
+      sessionKey,
+    );
+    const obj = JSON.parse(json);
+    obj.key.iterations = MAX_PBKDF2_ITERATIONS + 100;
+
+    const parsed = await parseBackupInput(JSON.stringify(obj), "pass");
+    expect(parsed).toEqual({ kind: "error", reason: "invalid_format" });
   });
 });

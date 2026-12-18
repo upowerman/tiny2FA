@@ -1,8 +1,10 @@
 import {
+  decodeHex,
+  encodeBase32,
   inferOtpTypeFromSecret,
-  isValidSecret,
+  isValidSecretForType,
   normalizeOtpAlgorithm,
-  normalizeOtpType,
+  parseKnownOtpType,
 } from "./otp";
 import type { OtpAccount, OtpAlgorithm, OtpType } from "./types";
 
@@ -10,9 +12,18 @@ export type ParseOtpAuthResult =
   | { ok: true; account: OtpAccount }
   | { ok: false; reason: "invalid_uri" | "invalid_secret"; secret?: string };
 
+function decodeQueryValue(raw: string): string {
+  const plusToSpace = raw.replace(/\+/g, " ");
+  try {
+    return decodeURIComponent(plusToSpace);
+  } catch {
+    return plusToSpace;
+  }
+}
+
 export function parseOtpAuthUri(rawUri: string): ParseOtpAuthResult {
   const trimmed = rawUri.trim();
-  if (!trimmed.startsWith("otpauth://")) {
+  if (!/^otpauth:\/\//i.test(trimmed)) {
     return { ok: false, reason: "invalid_uri" };
   }
 
@@ -22,7 +33,10 @@ export function parseOtpAuthUri(rawUri: string): ParseOtpAuthResult {
     return { ok: false, reason: "invalid_uri" };
   }
 
-  const requestedType = normalizeOtpType(withoutScheme.slice(0, slashIdx));
+  const requestedType = parseKnownOtpType(withoutScheme.slice(0, slashIdx));
+  if (!requestedType) {
+    return { ok: false, reason: "invalid_uri" };
+  }
   const rest = withoutScheme.slice(slashIdx + 1);
   const queryIdx = rest.indexOf("?");
   if (queryIdx === -1) {
@@ -72,12 +86,10 @@ export function parseOtpAuthUri(rawUri: string): ParseOtpAuthResult {
         secret = rawVal.replace(/\s+/g, "");
       }
     } else if (key === "issuer") {
-      try {
-        issuer = decodeURIComponent(rawVal);
-      } catch {
-        issuer = rawVal;
+      const parsedIssuer = decodeQueryValue(rawVal).trim();
+      if (parsedIssuer) {
+        issuer = parsedIssuer;
       }
-      issuer = issuer.replace(/\+/g, " ");
     } else if (key === "counter") {
       const parsed = Number(rawVal);
       if (Number.isInteger(parsed) && parsed >= 0) {
@@ -102,11 +114,13 @@ export function parseOtpAuthUri(rawUri: string): ParseOtpAuthResult {
     return { ok: false, reason: "invalid_uri" };
   }
 
-  if (!isValidSecret(secret)) {
+  const inferred = inferOtpTypeFromSecret(secret, requestedType);
+  if (
+    !inferred.secret ||
+    !isValidSecretForType(inferred.secret, inferred.type)
+  ) {
     return { ok: false, reason: "invalid_secret", secret };
   }
-
-  const inferred = inferOtpTypeFromSecret(secret, requestedType);
 
   return {
     ok: true,
@@ -148,7 +162,16 @@ export function formatOtpAuthUri(entry: OtpAccount): string | null {
     label = `:${encodedAccount}`;
   }
 
-  const params: string[] = [`secret=${encodeURIComponent(entry.secret)}`];
+  let exportSecret = entry.secret;
+  if (entry.type === "hex" || entry.type === "hhex") {
+    try {
+      exportSecret = encodeBase32(decodeHex(entry.secret));
+    } catch {
+      return null;
+    }
+  }
+
+  const params: string[] = [`secret=${encodeURIComponent(exportSecret)}`];
   if (cleanIssuer) {
     params.push(`issuer=${encodedIssuer}`);
   }
