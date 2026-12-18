@@ -37,10 +37,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.remove("dark");
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
-    document.title =
-      locale === "zh"
-        ? "Tiny2FA Authenticator — 纯粹的离线 MV3 双重验证扩展"
-        : "Tiny2FA Authenticator — Strict-Offline MV3 2FA Extension";
+    document.title = "Tiny2FA Authenticator";
   }, [locale]);
 
   const handleCopyCmd = async (cmd: string) => {
