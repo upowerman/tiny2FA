@@ -156,6 +156,11 @@ export function App() {
 
   const isSubView = view !== "list" && view !== "unlock";
   const compact = settings.theme === "compact";
+  const showFilterBanner =
+    accounts.length > 0 && filterActive && !editMode && matchedIds.size > 0;
+  const showSearchBar =
+    accounts.length > 0 && (accounts.length >= 6 || Boolean(searchQuery));
+  const showListToolbar = showFilterBanner || showSearchBar;
 
   return (
     <div className="relative flex h-full w-full flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -269,9 +274,9 @@ export function App() {
         <BackupView />
       ) : (
         <div className="flex flex-1 flex-col overflow-hidden">
-          {accounts.length > 0 && (
+          {showListToolbar && (
             <div className="shrink-0 space-y-1.5 border-b border-slate-200/70 bg-white/70 px-3 py-2 dark:border-slate-800/80 dark:bg-slate-900/50">
-              {filterActive && !editMode && matchedIds.size > 0 && (
+              {showFilterBanner && (
                 <button
                   type="button"
                   onClick={() => setFilterActive(false)}
@@ -282,7 +287,7 @@ export function App() {
                 </button>
               )}
 
-              {(accounts.length >= 6 || searchQuery) && (
+              {showSearchBar && (
                 <div className="relative">
                   <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                   <input
