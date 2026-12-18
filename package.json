@@ -23,6 +23,9 @@
     "test:watch": "vitest",
     "test:e2e": "node scripts/e2e-extension.mjs",
     "audit:bundle": "node scripts/audit-bundle.mjs .output/edge-mv3",
+    "site:dev": "vite site",
+    "site:build": "vite build site",
+    "site:preview": "vite preview site",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build:edge && npm run audit:bundle"
   },
   "repository": {
