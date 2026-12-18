@@ -21,15 +21,77 @@ export default defineUnlistedScript(() => {
   let startY = 0;
   let isDragging = false;
 
+  function applyImportantStyles(
+    el: HTMLElement,
+    styles: Record<string, string>,
+  ): void {
+    for (const [prop, value] of Object.entries(styles)) {
+      el.style.setProperty(prop, value, "important");
+    }
+  }
+
+  function getActiveModalDialog(): HTMLDialogElement | null {
+    try {
+      const modals = document.querySelectorAll("dialog:modal");
+      return modals.length > 0
+        ? (modals[modals.length - 1] as HTMLDialogElement)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function getOverlayDefaultHost(): HTMLElement | null {
+    return document.documentElement ?? document.body;
+  }
+
+  function showTopLayerPopover(el: HTMLElement): void {
+    if (typeof el.showPopover !== "function") {
+      return;
+    }
+    try {
+      if (!el.matches(":popover-open")) {
+        el.showPopover();
+      }
+    } catch {
+      // Ignore if Popover API is unavailable or blocked
+    }
+  }
+
+  function hideTopLayerPopover(el: HTMLElement): void {
+    if (typeof el.hidePopover !== "function") {
+      return;
+    }
+    try {
+      if (el.matches(":popover-open")) {
+        el.hidePopover();
+      }
+    } catch {
+      // Ignore if Popover API is unavailable or already closed
+    }
+  }
+
+  function isOverlayVisible(): boolean {
+    const overlay = document.getElementById(OVERLAY_ID);
+    return Boolean(overlay && overlay.style.display !== "none");
+  }
+
   function hideOverlay(): void {
     isDragging = false;
-    const overlay = document.getElementById(OVERLAY_ID);
+    const overlay = document.getElementById(
+      OVERLAY_ID,
+    ) as HTMLDivElement | null;
     const box = document.getElementById(BOX_ID);
     if (box) {
       box.style.display = "none";
     }
     if (overlay) {
-      overlay.style.display = "none";
+      hideTopLayerPopover(overlay);
+      overlay.style.setProperty("display", "none", "important");
+      const defaultHost = getOverlayDefaultHost();
+      if (defaultHost && overlay.parentElement !== defaultHost) {
+        defaultHost.appendChild(overlay);
+      }
     }
   }
 
@@ -41,13 +103,26 @@ export default defineUnlistedScript(() => {
 
     overlay = document.createElement("div");
     overlay.id = OVERLAY_ID;
-    Object.assign(overlay.style, {
+    overlay.setAttribute("popover", "manual");
+    applyImportantStyles(overlay, {
       position: "fixed",
       inset: "0",
+      width: "100%",
+      height: "100%",
+      "max-width": "none",
+      "max-height": "none",
+      margin: "0",
+      padding: "0",
+      border: "none",
+      outline: "none",
+      overflow: "visible",
       background: "rgba(15, 23, 42, 0.35)",
-      zIndex: "2147483647",
+      "z-index": "2147483647",
       cursor: "crosshair",
-      userSelect: "none",
+      "user-select": "none",
+      "-webkit-user-select": "none",
+      // Explicit pointer-events defeats `body { pointer-events: none }` used by modal libraries (e.g. Radix UI).
+      "pointer-events": "auto",
       display: "none",
     });
 
@@ -57,40 +132,56 @@ export default defineUnlistedScript(() => {
       "capture_overlay_hint",
       "Drag across a QR code · Press Esc to cancel",
     );
-    Object.assign(hint.style, {
+    applyImportantStyles(hint, {
       position: "fixed",
       top: "20px",
       left: "50%",
       transform: "translateX(-50%)",
+      margin: "0",
       padding: "8px 16px",
-      borderRadius: "999px",
+      "border-radius": "999px",
       background: "rgba(15, 23, 42, 0.9)",
       color: "#f8fafc",
-      fontSize: "13px",
-      fontFamily: "system-ui, -apple-system, sans-serif",
-      boxShadow: "0 8px 24px rgba(0, 0, 0, 0.3)",
-      pointerEvents: "none",
+      "font-size": "13px",
+      "font-family": "system-ui, -apple-system, sans-serif",
+      "box-shadow": "0 8px 24px rgba(0, 0, 0, 0.3)",
+      "pointer-events": "none",
     });
     overlay.appendChild(hint);
 
     const box = document.createElement("div");
     box.id = BOX_ID;
-    Object.assign(box.style, {
+    applyImportantStyles(box, {
       position: "fixed",
+      "box-sizing": "border-box",
+      margin: "0",
+      padding: "0",
       border: "2px solid #38bdf8",
       background: "rgba(56, 189, 248, 0.14)",
-      boxShadow: "0 0 0 1px rgba(15, 23, 42, 0.35)",
+      "box-shadow": "0 0 0 1px rgba(15, 23, 42, 0.35)",
       display: "none",
-      pointerEvents: "none",
+      "pointer-events": "none",
     });
     overlay.appendChild(box);
 
-    overlay.addEventListener("contextmenu", (e) => e.preventDefault());
+    const stopBubble = (e: Event) => {
+      e.stopPropagation();
+    };
+    overlay.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    overlay.addEventListener("pointerdown", stopBubble);
+    overlay.addEventListener("pointermove", stopBubble);
+    overlay.addEventListener("pointerup", stopBubble);
+    overlay.addEventListener("click", stopBubble);
 
     overlay.addEventListener("mousedown", (e) => {
       if (e.button !== 0) {
         return;
       }
+      e.preventDefault();
+      e.stopPropagation();
       isDragging = true;
       startX = e.clientX;
       startY = e.clientY;
@@ -101,8 +192,35 @@ export default defineUnlistedScript(() => {
       box.style.display = "block";
     });
 
-    overlay.addEventListener("mousemove", (e) => {
+    const host = getOverlayDefaultHost();
+    host?.appendChild(overlay);
+    return overlay;
+  }
+
+  function showOverlay(): void {
+    const overlay = ensureOverlay();
+    const host = getActiveModalDialog() ?? getOverlayDefaultHost();
+    if (
+      host &&
+      (overlay.parentElement !== host || host.lastElementChild !== overlay)
+    ) {
+      hideTopLayerPopover(overlay);
+      host.appendChild(overlay);
+    }
+    overlay.style.setProperty("display", "block", "important");
+    showTopLayerPopover(overlay);
+  }
+
+  window.addEventListener(
+    "mousemove",
+    (e: MouseEvent) => {
       if (!isDragging) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      const box = document.getElementById(BOX_ID);
+      if (!box) {
         return;
       }
       const left = Math.min(startX, e.clientX);
@@ -113,12 +231,18 @@ export default defineUnlistedScript(() => {
       box.style.top = `${top}px`;
       box.style.width = `${width}px`;
       box.style.height = `${height}px`;
-    });
+    },
+    true,
+  );
 
-    overlay.addEventListener("mouseup", (e) => {
+  window.addEventListener(
+    "mouseup",
+    (e: MouseEvent) => {
       if (!isDragging || e.button !== 0) {
         return;
       }
+      e.preventDefault();
+      e.stopPropagation();
       isDragging = false;
       const left = Math.min(startX, e.clientX) + 1;
       const top = Math.min(startY, e.clientY) + 1;
@@ -137,11 +261,15 @@ export default defineUnlistedScript(() => {
           info: { left, top, width, height },
         });
       }, 120);
-    });
+    },
+    true,
+  );
 
-    document.body.appendChild(overlay);
-    return overlay;
-  }
+  window.addEventListener("blur", () => {
+    if (isDragging) {
+      hideOverlay();
+    }
+  });
 
   function decodeCapturedRegion(
     url: string,
@@ -306,23 +434,27 @@ export default defineUnlistedScript(() => {
     }
   }
 
-  window.addEventListener("keydown", (event: KeyboardEvent) => {
-    if (event.key !== "Escape") {
-      return;
-    }
-    const overlay = document.getElementById(OVERLAY_ID);
-    if (overlay && overlay.style.display !== "none") {
-      event.preventDefault();
-      hideOverlay();
-    }
-  });
+  window.addEventListener(
+    "keydown",
+    (event: KeyboardEvent) => {
+      if (event.key !== "Escape") {
+        return;
+      }
+      if (isOverlayVisible()) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        hideOverlay();
+      }
+    },
+    true,
+  );
 
   chrome.runtime.onMessage.addListener(
     (message: TabMessage, _sender, sendResponse) => {
       switch (message.action) {
         case "capture": {
-          const overlay = ensureOverlay();
-          overlay.style.display = "block";
+          showOverlay();
           sendResponse("beginCapture");
           break;
         }

@@ -558,9 +558,140 @@ async function run() {
       () => document.getElementById("__tiny2fa_overlay__")?.style.display,
     );
     assert.equal(overlayDisplayClosed, "none");
+
+    // 11b. Simulate Radix-UI-style modal (body pointer-events: none + max z-index + outside-dismiss)
+    await testPage.evaluate(() => {
+      window.__radixModalDismissed = false;
+      document.body.style.pointerEvents = "none";
+      const modal = document.createElement("div");
+      modal.id = "radix-qr-modal";
+      Object.assign(modal.style, {
+        position: "fixed",
+        inset: "80px",
+        zIndex: "2147483647",
+        background: "#ffffff",
+        pointerEvents: "auto",
+      });
+      modal.textContent = "QR Modal";
+      document.body.appendChild(modal);
+      document.addEventListener("pointerdown", (e) => {
+        if (!modal.contains(e.target)) {
+          window.__radixModalDismissed = true;
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          window.__radixModalDismissed = true;
+        }
+      });
+    });
+
+    await testPage.evaluate(() => {
+      for (const fn of window.__tiny2faListeners) {
+        fn({ action: "capture" }, {}, () => {});
+      }
+    });
+
+    const radixOverlayCheck = await testPage.evaluate(() => {
+      const overlay = document.getElementById("__tiny2fa_overlay__");
+      const style = overlay ? getComputedStyle(overlay) : null;
+      const centerHit = document.elementFromPoint(
+        window.innerWidth / 2,
+        window.innerHeight / 2,
+      );
+      return {
+        pointerEvents: style?.pointerEvents,
+        cursor: style?.cursor,
+        centerHitId: centerHit?.id,
+      };
+    });
+    assert.equal(radixOverlayCheck.pointerEvents, "auto");
+    assert.equal(radixOverlayCheck.cursor, "crosshair");
+    assert.equal(radixOverlayCheck.centerHitId, "__tiny2fa_overlay__");
+
+    // Escape should close only the capture overlay without dismissing the underlying modal
+    await testPage.keyboard.press("Escape");
+    const modalAfterEsc = await testPage.evaluate(() => ({
+      overlayDisplay: document.getElementById("__tiny2fa_overlay__")?.style
+        .display,
+      modalDismissed: window.__radixModalDismissed,
+    }));
+    assert.equal(modalAfterEsc.overlayDisplay, "none");
+    assert.equal(modalAfterEsc.modalDismissed, false);
+
+    // Re-open overlay and drag-select across the modal
+    await testPage.evaluate(() => {
+      window.__tiny2faSentMessages.length = 0;
+      for (const fn of window.__tiny2faListeners) {
+        fn({ action: "capture" }, {}, () => {});
+      }
+    });
+    await testPage.mouse.move(120, 120);
+    await testPage.mouse.down();
+    await testPage.mouse.move(260, 260);
+    const dragBoxState = await testPage.evaluate(() => {
+      const box = document.getElementById("__tiny2fa_box__");
+      return {
+        display: box?.style.display,
+        width: Number.parseInt(box?.style.width || "0", 10),
+        height: Number.parseInt(box?.style.height || "0", 10),
+      };
+    });
+    assert.equal(dragBoxState.display, "block");
+    assert.ok(dragBoxState.width > 100 && dragBoxState.height > 100);
+    await testPage.mouse.up();
+
+    await testPage.waitForFunction(
+      () => window.__tiny2faSentMessages.length > 0,
+    );
+    const radixDragResult = await testPage.evaluate(() => ({
+      sent: window.__tiny2faSentMessages,
+      modalDismissed: window.__radixModalDismissed,
+    }));
+    assert.equal(radixDragResult.sent[0]?.action, "getCapture");
+    assert.equal(radixDragResult.modalDismissed, false);
+
+    // 11c. Simulate native <dialog>.showModal() top-layer modal
+    await testPage.evaluate(() => {
+      document.getElementById("radix-qr-modal")?.remove();
+      document.body.style.pointerEvents = "";
+      window.__tiny2faSentMessages.length = 0;
+      const dlg = document.createElement("dialog");
+      dlg.id = "native-qr-dialog";
+      dlg.style.width = "300px";
+      dlg.style.height = "300px";
+      dlg.textContent = "Native Dialog QR";
+      document.body.appendChild(dlg);
+      dlg.showModal();
+      for (const fn of window.__tiny2faListeners) {
+        fn({ action: "capture" }, {}, () => {});
+      }
+    });
+
+    const nativeCenterHit = await testPage.evaluate(() => {
+      const el = document.elementFromPoint(
+        window.innerWidth / 2,
+        window.innerHeight / 2,
+      );
+      return el?.id;
+    });
+    assert.equal(nativeCenterHit, "__tiny2fa_overlay__");
+
+    await testPage.mouse.move(150, 150);
+    await testPage.mouse.down();
+    await testPage.mouse.move(270, 270);
+    await testPage.mouse.up();
+    await testPage.waitForFunction(
+      () => window.__tiny2faSentMessages.length > 0,
+    );
+    const nativeSent = await testPage.evaluate(
+      () => window.__tiny2faSentMessages[0]?.action,
+    );
+    assert.equal(nativeSent, "getCapture");
+
     await testPage.close();
     logPass(
-      "11. Webpage Autofill, duplicate-inject guard, QR overlay Esc & zero host pollution verified",
+      "11. Webpage Autofill, duplicate-inject guard, Radix/native modal QR drag & zero host pollution verified",
     );
 
     // 12. Verify zero uncaught page errors or console errors across entire suite
