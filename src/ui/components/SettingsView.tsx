@@ -26,6 +26,8 @@ export function SettingsView() {
   const [showSponsor, setShowSponsor] = useState(false);
 
   const isFirefox = navigator.userAgent.includes("Firefox");
+  const isPopout =
+    new URLSearchParams(window.location.search).get("popup") === "true";
   const version = chrome.runtime.getManifest()?.version || "2.0.0";
 
   const handleToggleSync = async (checked: boolean) => {
@@ -55,15 +57,42 @@ export function SettingsView() {
     }
   };
 
-  const handlePopOut = () => {
-    chrome.windows.create({
-      url: chrome.runtime.getURL("/popup.html?popup=true"),
+  const handlePopOut = async () => {
+    const popoutUrl = chrome.runtime.getURL("/popup.html?popup=true");
+    try {
+      const existingTabs = await chrome.tabs.query({ url: popoutUrl });
+      const existingWindowId = existingTabs.find(
+        (tab) => typeof tab.windowId === "number",
+      )?.windowId;
+      if (typeof existingWindowId === "number") {
+        await chrome.windows.update(existingWindowId, { focused: true });
+        window.close();
+        return;
+      }
+    } catch {
+      // Fall through to creating a new popup window
+    }
+
+    const created = await chrome.windows.create({
+      url: popoutUrl,
       type: (isFirefox
         ? "detached_panel"
-        : "panel") as chrome.windows.createTypeEnum,
-      height: 520,
-      width: 340,
+        : "popup") as chrome.windows.createTypeEnum,
+      height: 580,
+      width: 360,
+      focused: true,
     });
+    if (
+      typeof created?.id === "number" &&
+      (created.state === "fullscreen" || created.state === "maximized")
+    ) {
+      await chrome.windows.update(created.id, { state: "normal" });
+      await chrome.windows.update(created.id, {
+        width: 360,
+        height: 580,
+        focused: true,
+      });
+    }
     window.close();
   };
 
@@ -191,14 +220,16 @@ export function SettingsView() {
       </div>
 
       <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-2 text-xs dark:border-slate-800 dark:bg-slate-900">
-        <button
-          type="button"
-          onClick={handlePopOut}
-          className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-        >
-          <span>{t("popout", "Pop out window")}</span>
-          <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
-        </button>
+        {!isPopout && (
+          <button
+            type="button"
+            onClick={() => void handlePopOut()}
+            className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <span>{t("popout", "Pop out window")}</span>
+            <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() =>

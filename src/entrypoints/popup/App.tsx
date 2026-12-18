@@ -154,107 +154,112 @@ export function App() {
     }
   };
 
+  const isPopout =
+    new URLSearchParams(window.location.search).get("popup") === "true";
   const isSubView = view !== "list" && view !== "unlock";
   const compact = settings.theme === "compact";
   const showFilterBanner =
     accounts.length > 0 && filterActive && !editMode && matchedIds.size > 0;
   const showSearchBar =
-    accounts.length > 0 && (accounts.length >= 6 || Boolean(searchQuery));
+    accounts.length > 0 &&
+    (isPopout || accounts.length >= 6 || Boolean(searchQuery));
   const showListToolbar = showFilterBanner || showSearchBar;
 
   return (
     <div className="relative flex h-full w-full flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       {/* Header */}
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200/80 bg-white px-3.5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex min-w-0 items-center gap-2">
-          {isSubView ? (
-            <button
-              type="button"
-              onClick={handleBack}
-              className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-              aria-label={t("back", "Back")}
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </button>
-          ) : (
-            <img
-              src="/images/icon32.png"
-              alt="Tiny2FA"
-              className="h-6 w-6 rounded-md"
-            />
-          )}
-          <h1 className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white">
-            {getViewTitle(view)}
-          </h1>
-        </div>
-
-        {initialized && !locked && view === "list" && (
-          <div className="flex items-center gap-0.5">
-            {!editMode && (
-              <>
-                <button
-                  type="button"
-                  data-testid="btn-scan"
-                  onClick={() => void handleScanQr()}
-                  className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-sky-400"
-                  title={t("add_qr", "Scan QR")}
-                >
-                  <ScanLine className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  data-testid="btn-add"
-                  onClick={handleOpenAdd}
-                  className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-sky-400"
-                  title={t("add_code", "Add Account")}
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
-                {vaultKey && (
-                  <button
-                    type="button"
-                    data-testid="btn-lock"
-                    onClick={() => void lockVault()}
-                    className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-amber-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-amber-400"
-                    title={t("lock", "Lock")}
-                  >
-                    <Lock className="h-4 w-4" />
-                  </button>
-                )}
-              </>
-            )}
-
-            <button
-              type="button"
-              data-testid="btn-edit"
-              onClick={() => setEditMode(!editMode)}
-              className={`rounded-lg p-1.5 transition ${
-                editMode
-                  ? "bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300"
-                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-              }`}
-              title={t("edit", "Edit")}
-            >
-              {editMode ? (
-                <Check className="h-4 w-4" />
-              ) : (
-                <Pencil className="h-4 w-4" />
-              )}
-            </button>
-
-            {!editMode && (
+      <header className="shrink-0 border-b border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex h-12 w-full max-w-5xl items-center justify-between px-3.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2">
+            {isSubView ? (
               <button
                 type="button"
-                data-testid="btn-settings"
-                onClick={() => setView("settings")}
-                className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                title={t("settings", "Settings")}
+                onClick={handleBack}
+                className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                aria-label={t("back", "Back")}
               >
-                <Settings className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4" />
               </button>
+            ) : (
+              <img
+                src="/images/icon32.png"
+                alt="Tiny2FA"
+                className="h-6 w-6 rounded-md"
+              />
             )}
+            <h1 className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+              {getViewTitle(view)}
+            </h1>
           </div>
-        )}
+
+          {initialized && !locked && view === "list" && (
+            <div className="flex items-center gap-0.5">
+              {!editMode && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="btn-scan"
+                    onClick={() => void handleScanQr()}
+                    className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-sky-400"
+                    title={t("add_qr", "Scan QR")}
+                  >
+                    <ScanLine className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="btn-add"
+                    onClick={handleOpenAdd}
+                    className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-sky-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-sky-400"
+                    title={t("add_code", "Add Account")}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                  {vaultKey && (
+                    <button
+                      type="button"
+                      data-testid="btn-lock"
+                      onClick={() => void lockVault()}
+                      className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-amber-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-amber-400"
+                      title={t("lock", "Lock")}
+                    >
+                      <Lock className="h-4 w-4" />
+                    </button>
+                  )}
+                </>
+              )}
+
+              <button
+                type="button"
+                data-testid="btn-edit"
+                onClick={() => setEditMode(!editMode)}
+                className={`rounded-lg p-1.5 transition ${
+                  editMode
+                    ? "bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300"
+                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                }`}
+                title={t("edit", "Edit")}
+              >
+                {editMode ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <Pencil className="h-4 w-4" />
+                )}
+              </button>
+
+              {!editMode && (
+                <button
+                  type="button"
+                  data-testid="btn-settings"
+                  onClick={() => setView("settings")}
+                  className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                  title={t("settings", "Settings")}
+                >
+                  <Settings className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </header>
 
       {/* Main Content */}
@@ -262,51 +267,61 @@ export function App() {
         <div className="flex flex-1 items-center justify-center text-xs text-slate-400">
           {t("loading", "Loading...")}
         </div>
-      ) : view === "unlock" ? (
-        <UnlockView />
-      ) : view === "add" ? (
-        <AddAccountView />
-      ) : view === "settings" ? (
-        <SettingsView />
-      ) : view === "security" ? (
-        <SecurityView />
-      ) : view === "backup" ? (
-        <BackupView />
+      ) : view === "unlock" ||
+        view === "add" ||
+        view === "settings" ||
+        view === "security" ||
+        view === "backup" ? (
+        <div className="mx-auto flex w-full max-w-lg flex-1 flex-col overflow-hidden">
+          {view === "unlock" ? (
+            <UnlockView />
+          ) : view === "add" ? (
+            <AddAccountView />
+          ) : view === "settings" ? (
+            <SettingsView />
+          ) : view === "security" ? (
+            <SecurityView />
+          ) : (
+            <BackupView />
+          )}
+        </div>
       ) : (
         <div className="flex flex-1 flex-col overflow-hidden">
           {showListToolbar && (
-            <div className="shrink-0 space-y-1.5 border-b border-slate-200/70 bg-white/70 px-3 py-2 dark:border-slate-800/80 dark:bg-slate-900/50">
-              {showFilterBanner && (
-                <button
-                  type="button"
-                  onClick={() => setFilterActive(false)}
-                  className="w-full rounded-lg bg-sky-50 px-2.5 py-1 text-center text-[11px] font-medium text-sky-700 transition hover:bg-sky-100 dark:bg-sky-950/50 dark:text-sky-300 dark:hover:bg-sky-900/50"
-                >
-                  {t("show_all_entries", "Show all accounts")} (
-                  {accounts.length})
-                </button>
-              )}
+            <div className="shrink-0 border-b border-slate-200/70 bg-white/70 px-3 py-2 sm:px-5 dark:border-slate-800/80 dark:bg-slate-900/50">
+              <div className="mx-auto w-full max-w-5xl space-y-1.5">
+                {showFilterBanner && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterActive(false)}
+                    className="w-full rounded-lg bg-sky-50 px-2.5 py-1 text-center text-[11px] font-medium text-sky-700 transition hover:bg-sky-100 dark:bg-sky-950/50 dark:text-sky-300 dark:hover:bg-sky-900/50"
+                  >
+                    {t("show_all_entries", "Show all accounts")} (
+                    {accounts.length})
+                  </button>
+                )}
 
-              {showSearchBar && (
-                <div className="relative">
-                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                  <input
-                    ref={searchRef}
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      if (filterActive) setFilterActive(false);
-                    }}
-                    placeholder={`${t("search", "Search")} (/)`}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800"
-                  />
-                </div>
-              )}
+                {showSearchBar && (
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      ref={searchRef}
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        if (filterActive) setFilterActive(false);
+                      }}
+                      placeholder={`${t("search", "Search")} (/)`}
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
-          <main className="flex-1 space-y-2 overflow-y-auto p-3">
+          <main className="flex-1 overflow-y-auto p-3 sm:p-5">
             {visibleAccounts.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center px-4 text-center">
                 <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-200/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
@@ -331,19 +346,21 @@ export function App() {
                 )}
               </div>
             ) : (
-              visibleAccounts.map((acc, idx) => {
-                const prev = visibleAccounts[idx - 1];
-                const next = visibleAccounts[idx + 1];
-                return (
-                  <AccountCard
-                    key={acc.id}
-                    account={acc}
-                    compact={compact}
-                    canMoveUp={Boolean(prev && prev.pinned === acc.pinned)}
-                    canMoveDown={Boolean(next && next.pinned === acc.pinned)}
-                  />
-                );
-              })
+              <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+                {visibleAccounts.map((acc, idx) => {
+                  const prev = visibleAccounts[idx - 1];
+                  const next = visibleAccounts[idx + 1];
+                  return (
+                    <AccountCard
+                      key={acc.id}
+                      account={acc}
+                      compact={compact}
+                      canMoveUp={Boolean(prev && prev.pinned === acc.pinned)}
+                      canMoveDown={Boolean(next && next.pinned === acc.pinned)}
+                    />
+                  );
+                })}
+              </div>
             )}
           </main>
         </div>
