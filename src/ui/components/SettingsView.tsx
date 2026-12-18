@@ -1,6 +1,8 @@
 import {
+  Coffee,
   Download,
   ExternalLink,
+  Heart,
   KeyRound,
   ShieldCheck,
   SlidersHorizontal,
@@ -9,6 +11,7 @@ import { useState } from "react";
 import type { ThemeMode } from "../../core/types";
 import { t } from "../../platform/i18n";
 import { useVaultStore } from "../store/useVaultStore";
+import { SponsorModal } from "./SponsorModal";
 
 export function SettingsView() {
   const settings = useVaultStore((s) => s.settings);
@@ -20,6 +23,7 @@ export function SettingsView() {
   const showToast = useVaultStore((s) => s.showToast);
 
   const [migrating, setMigrating] = useState(false);
+  const [showSponsor, setShowSponsor] = useState(false);
 
   const isFirefox = navigator.userAgent.includes("Firefox");
   const version = chrome.runtime.getManifest()?.version || "2.0.0";
@@ -222,12 +226,26 @@ export function SettingsView() {
           <span>{t("source", "Source Code & Feedback")}</span>
           <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
         </button>
+        <button
+          type="button"
+          data-testid="btn-sponsor"
+          onClick={() => setShowSponsor(true)}
+          className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          <span className="flex items-center gap-1.5">
+            <Coffee className="h-3.5 w-3.5 text-amber-500" />
+            {t("sponsor_entry", "Buy the author a coffee")}
+          </span>
+          <Heart className="h-3.5 w-3.5 text-rose-400" />
+        </button>
       </div>
 
       <div className="text-center text-[11px] text-slate-400">
         Tiny2FA v{version} ·{" "}
         {t("footer_tagline", "Native Web Crypto · Offline First")}
       </div>
+
+      {showSponsor && <SponsorModal onClose={() => setShowSponsor(false)} />}
     </div>
   );
 }

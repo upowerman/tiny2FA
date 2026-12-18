@@ -679,5 +679,17 @@
   },
   "unlock": {
     "message": "Unlock"
+  },
+  "sponsor_entry": {
+    "message": "Buy the author a coffee"
+  },
+  "sponsor_title": {
+    "message": "Support Tiny2FA"
+  },
+  "sponsor_desc": {
+    "message": "Tiny2FA is free, open-source, and strictly offline. If it helps you, scan with WeChat to buy me a coffee."
+  },
+  "sponsor_scan_hint": {
+    "message": "WeChat Pay · Thank you!"
   }
 }

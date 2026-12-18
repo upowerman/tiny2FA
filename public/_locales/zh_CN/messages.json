@@ -678,5 +678,17 @@
   },
   "unlock": {
     "message": "解锁"
+  },
+  "sponsor_entry": {
+    "message": "请作者喝杯咖啡"
+  },
+  "sponsor_title": {
+    "message": "支持 Tiny2FA"
+  },
+  "sponsor_desc": {
+    "message": "Tiny2FA 免费、开源且纯离线。如果它帮到了你，欢迎微信扫码请作者喝杯咖啡。"
+  },
+  "sponsor_scan_hint": {
+    "message": "微信扫一扫 · 为爱发电"
   }
 }
