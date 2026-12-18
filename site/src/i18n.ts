@@ -1,4 +1,27 @@
+import { version as APP_VERSION } from "../../package.json";
+
 export type Locale = "zh" | "en";
+
+const buildInstallTabs = (version: string): Copy["install"]["tabs"] => [
+  {
+    id: "edge",
+    label: "Edge",
+    cmd: "edge://extensions",
+    file: `tiny2fa-${version}-edge.zip`,
+  },
+  {
+    id: "chrome",
+    label: "Chrome",
+    cmd: "chrome://extensions",
+    file: `tiny2fa-${version}-chrome.zip`,
+  },
+  {
+    id: "firefox",
+    label: "Firefox",
+    cmd: "about:debugging#/runtime/this-firefox",
+    file: `tiny2fa-${version}-firefox.zip`,
+  },
+];
 
 export const LINKS = {
   edgeStore:
@@ -76,7 +99,7 @@ export const COPY: Record<Locale, Copy> = {
       installEdge: "Edge 安装",
     },
     hero: {
-      eyebrow: "v2.1.5 · Manifest V3 · 100% 纯离线",
+      eyebrow: `v${APP_VERSION} · Manifest V3 · 100% 纯离线`,
       titleLine1: "纯粹的离线 2FA，",
       titleLine2: "轻得像浏览器本身。",
       subtitle:
@@ -114,26 +137,7 @@ export const COPY: Record<Locale, Copy> = {
       zipAction: "下载最新 .zip",
       changelogLink: "全部版本与更新日志",
       auditLink: "MV3 安全审计脚本",
-      tabs: [
-        {
-          id: "edge",
-          label: "Edge",
-          cmd: "edge://extensions",
-          file: "tiny2fa-2.1.5-edge.zip",
-        },
-        {
-          id: "chrome",
-          label: "Chrome",
-          cmd: "chrome://extensions",
-          file: "tiny2fa-2.1.5-chrome.zip",
-        },
-        {
-          id: "firefox",
-          label: "Firefox",
-          cmd: "about:debugging#/runtime/this-firefox",
-          file: "tiny2fa-2.1.5-firefox.zip",
-        },
-      ],
+      tabs: buildInstallTabs(APP_VERSION),
     },
     privacy: {
       eyebrow: "隐私政策与权限声明",
@@ -182,7 +186,7 @@ export const COPY: Record<Locale, Copy> = {
       installEdge: "Get for Edge",
     },
     hero: {
-      eyebrow: "v2.1.5 · Manifest V3 · 100% Offline",
+      eyebrow: `v${APP_VERSION} · Manifest V3 · 100% Offline`,
       titleLine1: "Strict-offline 2FA,",
       titleLine2: "as light as your browser.",
       subtitle:
@@ -220,26 +224,7 @@ export const COPY: Record<Locale, Copy> = {
       zipAction: "Download Latest .zip",
       changelogLink: "All releases & changelog",
       auditLink: "MV3 Audit Script",
-      tabs: [
-        {
-          id: "edge",
-          label: "Edge",
-          cmd: "edge://extensions",
-          file: "tiny2fa-2.1.5-edge.zip",
-        },
-        {
-          id: "chrome",
-          label: "Chrome",
-          cmd: "chrome://extensions",
-          file: "tiny2fa-2.1.5-chrome.zip",
-        },
-        {
-          id: "firefox",
-          label: "Firefox",
-          cmd: "about:debugging#/runtime/this-firefox",
-          file: "tiny2fa-2.1.5-firefox.zip",
-        },
-      ],
+      tabs: buildInstallTabs(APP_VERSION),
     },
     privacy: {
       eyebrow: "Privacy Policy & Permissions",
